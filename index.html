@@ -535,6 +535,7 @@ function lengkapi(d){
   if(!Array.isArray(d.liburUsaha)) d.liburUsaha = [];
   if(!Array.isArray(d.lemburDitolak)) d.lemburDitolak = [];
   if(!Array.isArray(d.lemburIzin)) d.lemburIzin = [];
+  if(!Array.isArray(d.keluarKantor)) d.keluarKantor = [];
   if(d.usaha.jamOpMulai == null) d.usaha.jamOpMulai = b.usaha.jamOpMulai;
   if(d.usaha.jamOpSelesai == null) d.usaha.jamOpSelesai = b.usaha.jamOpSelesai;
   return d;
@@ -1201,7 +1202,7 @@ function catat(aksi, tabel, rekid, judul, sebelum, sesudah){
   sbSimpan('log', [r]);          // permanen di server; kalau gagal masuk antre
   return r;
 }
-const VERSI = '4.11';
+const VERSI = '4.12';
 /* ================= ATURAN PENGUBAHAN DATA =================
    UANG — jumlah diterima hanya boleh NAIK di tangan karyawan.
    Pelanggan bayar 50rb pagi lalu 70rb sore? Karyawan tinggal mengubah
@@ -1528,6 +1529,17 @@ function rincianSlipHtml(g){
       <div class="ket">Gaji per hari = gaji pokok ÷ ${HARI_KERJA} hari kerja = ${rp0(g.perHari)}. Izin, sakit, dan cuti tidak memotong gaji.</div></div>`);
   }
 
+  /* 3a. Keluar tanpa tugas, per tanggal */
+  if(g.rincianKeluar && g.rincianKeluar.length){
+    bag.push(`<div class="sek"><h3>Keluar tanpa tugas di jam kerja</h3>
+      ${tabel(['Tanggal','Keluar → kembali','Lama','Potongan'], g.rincianKeluar.map(t=>`<tr>
+        <td>${esc(hariTgl(t.tanggal))}${t.ket ? '<br><span class="ket">' + esc(t.ket) + '</span>' : ''}</td>
+        <td>${jamSaja(t.mulai)} → ${jamSaja(t.selesai)}</td><td>${jamTeks(t.menit)}</td>
+        <td class="n">${t.rp ? '−' + rp0(t.rp) : '—'}</td></tr>`),
+        `<tr class="t"><td colspan="2">Total</td><td>${jamTeks(g.menitKeluar)}</td><td class="n">${g.potonganKeluar ? '−' + rp0(g.potonganKeluar) : '—'}</td></tr>`)}
+      <div class="ket">Dipotong penuh tanpa toleransi, ${rpJam(g.rateJam)}/jam (dihitung per menit), sama dengan tarif telat.</div></div>`);
+  }
+
   /* 3. Telat & pulang cepat, per tanggal */
   if(g.rincianTelat.length){
     const totMenit = g.rincianTelat.reduce((a,x)=>a + x.potongMenit, 0);
@@ -1678,6 +1690,9 @@ function halamanSlipA4(g, periode, namaUsaha){
       ${g.potonganTelat? `<tr class="kurang"><td>Potongan telat ${g.kaliTelat}x (${jamTeks(g.menitTelat)})
         <span style="color:#7A5A5C;font-size:11.5px">(dipotong ${jamTeks(g.menitTelatPotong)} × ${rpJam(g.rateJam)}/jam, di atas toleransi ${TOLERANSI_MENIT} mnt)</span></td>
         <td>−${rp(g.potonganTelat)}</td></tr>`:''}
+      ${g.potonganKeluar? `<tr class="kurang"><td>Keluar tanpa tugas (${jamTeks(g.menitKeluar)})
+        <span style="color:#7A5A5C;font-size:11.5px">(${rpJam(g.rateJam)}/jam)</span></td>
+        <td>−${rp(g.potonganKeluar)}</td></tr>`:''}
       ${g.potonganTanpaMasuk? `<tr class="kurang"><td>Tanpa absen masuk ${g.hariTanpaAbsenMasuk} hari
         <span style="color:#7A5A5C;font-size:11.5px">(${rp(g.rpTanpaAbsen)}/hari = gaji ÷ ${HARI_KERJA})</span></td>
         <td>−${rp(g.potonganTanpaMasuk)}</td></tr>`:''}
@@ -1895,6 +1910,7 @@ function buatCadangan(){
     libur_usaha: DB.liburUsaha || [],
     lembur_ditolak: DB.lemburDitolak || [],
     lembur_izin: DB.lemburIzin || [],
+    keluar_kantor: DB.keluarKantor || [],
     kehadiran: DB.kehadiran || [],
     /* titip voucher ke toko */
     voucher: {jenis:DB.vJenis||[], toko:DB.vToko||[], sesi:DB.vSesi||[], detail:DB.vDetail||[],
@@ -1934,7 +1950,7 @@ function dariCadangan(o, lama){
     tiket: o.tiket || [], psb: o.psb || [], log: o.riwayat || [],
     users: (o.pengguna || []).map(u=>Object.assign({}, u, {pin: pinLama[u.id] || null})),
     presensi: o.presensi || [], absen: o.absen || [], kasbon: o.kasbon || [], gaji: o.gaji || [],
-    komisi: o.komisi || {}, liburUsaha: o.libur_usaha || [], lemburDitolak: o.lembur_ditolak || [], lemburIzin: o.lembur_izin || [], kehadiran: o.kehadiran || [],
+    komisi: o.komisi || {}, liburUsaha: o.libur_usaha || [], lemburDitolak: o.lembur_ditolak || [], lemburIzin: o.lembur_izin || [], keluarKantor: o.keluar_kantor || [], kehadiran: o.kehadiran || [],
     vJenis: v.jenis || [], vToko: v.toko || [], vSesi: v.sesi || [], vDetail: v.detail || [],
     vStok: v.stok || [], vJual: v.jual || [], vTutup: v.tutup || [], vHutang: v.hutang || [],
     server: lama.server || b.server, antre: lama.antre || [], perangkat: lama.perangkat || b.perangkat
@@ -3751,10 +3767,17 @@ function vPresensi(){
       <div class="nm"><b>${esc(u.nama)}</b><span>${ket}</span>
         ${ss.length? `<span style="display:block;font-size:11px">${jamTeks(rh.normal)} kerja${rh.lembur? ' · '+jamTeks(rh.lembur)+' lembur':''}${rh.telat.length? ' · <span style="color:var(--alert)">telat</span>':''}</span>`:''}</div>
       <div style="text-align:right"><div style="font-size:12px;font-weight:700;color:${warna}">${!ss.length?'Belum':bk?'Di tempat':'Pulang'}</div>
+        ${u.peran==='karyawan' ? (()=>{ const kk = keluarTerbuka(u.id);
+          return kk ? `<button class="btn sm d" style="margin-top:6px;display:block;margin-left:auto" data-act="keluarkembali" data-id="${u.id}">↩️ Kembali <span style="font-weight:400">(keluar ${jamSaja(kk.mulai)})</span></button>`
+                    : `<button class="btn sm" style="margin-top:6px;display:block;margin-left:auto" data-act="keluarmulai" data-id="${u.id}">🚶 Keluar</button>`; })() : ''}
         ${u.peran==='karyawan' && !lemburBolehTanggal(tglKunci()) ? (lemburDiizinkan(u.id, tglKunci())
           ? `<button class="btn sm" style="margin-top:6px" data-act="izinlembur" data-id="${u.id}">🔒 Kunci lagi lembur</button>`
           : `<button class="btn sm p" style="margin-top:6px" data-act="izinlembur" data-id="${u.id}">🔓 Izinkan lembur</button>`) : ''}</div>
     </div>`; }).join('')}
+    <div class="fr" style="margin-top:10px;align-items:center;justify-content:space-between">
+      <span style="font-size:11.5px;color:var(--ink2)">🚶 Keluar tanpa tugas: ${(()=>{ const sk = siklusGaji(periodeSiklus(tglKunci()));
+        const L = (DB.keluarKantor||[]).filter(x=>x.tgl >= sk.d1 && x.tgl <= sk.d2); return L.length ? L.length + '× · ' + jamTeks(L.reduce((a,x)=>a + keluarMenit(x), 0)) + ' siklus ini' : 'belum ada'; })()}</span>
+      <button class="btn sm" data-act="keluardaftar">📋 Catatan keluar</button></div>
   </div>`;
 
   const rekapTim = `
@@ -5086,7 +5109,11 @@ function hitungGaji(u, periode, d1, d2){
   const rpTanpaAbsen = rpHariTanpaAbsen(rk.wajib);
   const potonganTanpaMasuk = DB.usaha.potongTelat
     ? (rk.tanpaAbsen || []).reduce((a,x)=>a + rpHariTanpaAbsen(x.jamWajib), 0) : 0;
-  const potongan = potonganAlpa + potonganTelat + potonganTanpaMasuk;
+  const rincianKeluar = keluarDalam(u, d1, d2).filter(x=>x.selesai).map(x=>({tanggal:x.tgl, mulai:x.mulai, selesai:x.selesai,
+    menit:keluarMenit(x), ket:x.ket||'', rp: DB.usaha.potongTelat ? Math.round(keluarMenit(x)/60 * rateJam) : 0}));
+  const menitKeluar = rincianKeluar.reduce((a,x)=>a + x.menit, 0);
+  const potonganKeluar = rincianKeluar.reduce((a,x)=>a + x.rp, 0);
+  const potongan = potonganAlpa + potonganTelat + potonganTanpaMasuk + potonganKeluar;
 
   /* Komisi & apresiasi: opsional, diisi manual oleh pemilik per orang per
      periode (lihat komisiUntuk di atas). */
@@ -5129,6 +5156,7 @@ function hitungGaji(u, periode, d1, d2){
 
   return {nama:u.nama, pokok, perHari, alpa, izin, sakit, cuti, potongan, potonganAlpa,
           kaliTelat, menitTelat, menitTelatPotong, potonganTelat, hariTanpaAbsenMasuk, potonganTanpaMasuk,
+          menitKeluar, potonganKeluar, rincianKeluar,
           bonus, poin, komisiJml, komisiKet,
           jamLembur, upahLembur, jamLemburBiasa, upahLemburBiasa, jamLemburSiaga, upahLemburSiaga,
           jamLemburPraShift, upahLemburPraShift,
@@ -5286,6 +5314,7 @@ ${(g.diagnosa||[]).length? `<div style="margin-top:12px;background:var(--alert-l
         <td class="n" style="color:var(--alert)">−${rp(g.potonganAlpa)}</td></tr>`:''}
       ${g.kaliTelat? `<tr><td>Telat ${g.kaliTelat}x (${jamTeks(g.menitTelat)}) <span style="color:var(--ink2);font-size:11px">(${g.potonganTelat? rpJam(g.rateJam)+'/jam' : 'dicatat, tidak dipotong'})</span></td>
         <td class="n" style="color:var(--alert)">${g.potonganTelat? '−'+rp(g.potonganTelat) : '—'}</td></tr>`:''}
+      ${g.menitKeluar? `<tr><td>Keluar tanpa tugas (${jamTeks(g.menitKeluar)})</td><td class="n" style="color:var(--alert)">${g.potonganKeluar? '−'+rp(g.potonganKeluar) : '—'}</td></tr>`:''}
       ${g.hariTanpaAbsenMasuk? `<tr><td>Tanpa absen masuk ${g.hariTanpaAbsenMasuk} hari <span style="color:var(--ink2);font-size:11px">(${g.potonganTanpaMasuk? rp(g.rpTanpaAbsen)+'/hari' : 'dicatat, tidak dipotong'})</span></td>
         <td class="n" style="color:var(--alert)">${g.potonganTanpaMasuk? '−'+rp(g.potonganTanpaMasuk) : '—'}</td></tr>`:''}
       ${g.bonus? `<tr><td>Bonus ${poinTeks(g.poin)} poin</td><td class="n" style="color:var(--lunas)">+${rp(g.bonus)}</td></tr>`:''}
@@ -5444,6 +5473,7 @@ function teksSlip(g, periode){
   baris.push('Gaji pokok   : ' + rp(g.pokok));
   if(g.alpa)     baris.push('Alpa ' + g.alpa + ' hari   : -' + rp(g.potonganAlpa));
   if(g.potonganTelat) baris.push('Telat ' + g.kaliTelat + 'x (' + jamTeks(g.menitTelat) + ')   : -' + rp(g.potonganTelat));
+  if(g.potonganKeluar) baris.push('Keluar tanpa tugas (' + jamTeks(g.menitKeluar) + ')   : -' + rp(g.potonganKeluar));
   if(g.potonganTanpaMasuk) baris.push('Tanpa absen masuk ' + g.hariTanpaAbsenMasuk + ' hari   : -' + rp(g.potonganTanpaMasuk));
   if(g.bonus)    baris.push('Bonus ' + poinTeks(g.poin) + ' poin : +' + rp(g.bonus));
   if(g.komisiJml) baris.push('Komisi & apresiasi' + (g.komisiKet? ' ('+g.komisiKet+')':'') + ' : +' + rp(g.komisiJml));
@@ -5497,6 +5527,7 @@ function sheetSlipGaji(nama){
         <tr><td>Gaji pokok</td><td class="n">${rp(g.pokok)}</td></tr>
         ${g.alpa? `<tr><td>Alpa ${g.alpa} hari</td><td class="n" style="color:var(--alert)">−${rp(g.potonganAlpa)}</td></tr>`:''}
         ${g.kaliTelat? `<tr><td>Telat ${g.kaliTelat}x (${jamTeks(g.menitTelat)})</td><td class="n" style="color:var(--alert)">${g.potonganTelat? '−'+rp(g.potonganTelat) : '—'}</td></tr>`:''}
+        ${g.menitKeluar? `<tr><td>Keluar tanpa tugas (${jamTeks(g.menitKeluar)})</td><td class="n" style="color:var(--alert)">${g.potonganKeluar? '−'+rp(g.potonganKeluar) : '—'}</td></tr>`:''}
         ${g.hariTanpaAbsenMasuk? `<tr><td>Tanpa absen masuk ${g.hariTanpaAbsenMasuk} hari</td><td class="n" style="color:var(--alert)">${g.potonganTanpaMasuk? '−'+rp(g.potonganTanpaMasuk) : '—'}</td></tr>`:''}
         ${g.bonus? `<tr><td>Bonus ${poinTeks(g.poin)} poin</td><td class="n" style="color:var(--lunas)">+${rp(g.bonus)}</td></tr>`:''}
         ${g.komisiJml? `<tr><td>Komisi &amp; apresiasi${g.komisiKet? ` (${esc(g.komisiKet)})`:''}</td><td class="n" style="color:var(--lunas)">+${rp(g.komisiJml)}</td></tr>`:''}
@@ -5748,6 +5779,50 @@ const lihatMenungguLembur = () => !!(me && can('uang'));
    Izin disimpan di tabel pengaturan (kunci "lembur_izin") supaya semua HP sama. */
 const lemburDiizinkan = (uid, tgl) => (DB.lemburIzin||[]).some(x=>x.uid === uid && x.tgl === String(tgl||'').slice(0,10));
 const lemburBoleh = (uid, tgl) => lemburBolehTanggal(tgl) || lemburDiizinkan(uid, tgl);
+/* Keputusan pemilik 29 Nov 2026: KELUAR TANPA TUGAS. Pemilik (mis. melihat
+   dari CCTV) menekan "Keluar" saat karyawan pergi dan "Kembali" saat dia
+   balik, atau mencatatnya belakangan. Lamanya dipotong dari gaji dengan
+   tarif yang sama dengan telat (gaji pokok ÷ 26 ÷ jam wajib per jam),
+   tanpa toleransi. Tidak ada pemberitahuan apa pun di layar karyawan;
+   rinciannya hanya muncul di slip gaji. Disimpan di tabel pengaturan
+   (kunci "keluar_kantor") supaya semua HP pemilik sama. */
+const keluarMenit = x => (x && x.mulai && x.selesai) ? Math.max(0, Math.round((Date.parse(x.selesai) - Date.parse(x.mulai)) / 60000)) : 0;
+const keluarTerbuka = uid2 => (DB.keluarKantor||[]).find(x=>x.uid === uid2 && !x.selesai);
+const keluarDalam = (u, d1, d2) => (DB.keluarKantor||[]).filter(x=>x.uid === u.id && x.tgl >= d1 && x.tgl <= d2)
+  .sort((a,b)=>String(a.mulai).localeCompare(String(b.mulai)));
+function simpanKeluarKantor(){
+  save();
+  if(sbOn()) sbPengaturan('keluar_kantor', JSON.stringify(DB.keluarKantor||[]));
+}
+function sheetKeluarBaru(){
+  if(!can('uang')) return;
+  sheet(`<h2>Catat keluar tanpa tugas</h2>
+    <div class="sub">Misalnya dari rekaman CCTV. Dipotong seperti telat, tidak terlihat oleh karyawan.</div>
+    <label>Anggota tim</label><select id="kkUid">
+      ${(DB.users||[]).filter(u=>u.aktif!==false && u.peran==='karyawan').map(u=>`<option value="${u.id}">${esc(u.nama)}</option>`).join('')}</select>
+    <label>Tanggal</label><input id="kkTgl" type="date" value="${tglKunci()}">
+    <div class="grid2"><div><label>Jam keluar</label><input id="kkMulai" type="time"></div>
+      <div><label>Jam kembali</label><input id="kkSelesai" type="time"></div></div>
+    <label>Catatan <span style="color:var(--ink2);font-weight:400">(boleh kosong)</span></label>
+    <input id="kkKet" placeholder="mis. ke kafe, terlihat di CCTV">
+    <div class="acts"><button class="btn p" data-act="keluarsimpan">Simpan</button>
+      <button class="btn" data-act="tutup">Batal</button></div>`);
+}
+function sheetKeluarDaftar(){
+  if(!can('uang')) return;
+  const per = periodeSiklus(tglKunci()), sk = siklusGaji(per);
+  const list = (DB.keluarKantor||[]).filter(x=>x.tgl >= sk.d1 && x.tgl <= sk.d2)
+    .sort((a,b)=>String(b.mulai).localeCompare(String(a.mulai)));
+  sheet(`<h2>Keluar tanpa tugas</h2>
+    <div class="sub">Siklus gaji ${esc(sk.teks)} · dipotong seperti telat</div>
+    ${list.length ? list.map(x=>`<div class="row">
+      <div class="nm"><b>${esc(x.nama)} · ${esc(tglId(x.tanggal || x.tgl))}</b>
+        <span>${jamSaja(x.mulai)} – ${x.selesai ? jamSaja(x.selesai) + ' · <b>' + jamTeks(keluarMenit(x)) + '</b>' : '<b style="color:var(--alert)">belum kembali</b>'}${x.ket ? ' · ' + esc(x.ket) : ''}</span></div>
+      <button class="btn sm d" data-act="keluarhapus" data-id="${x.id}">Hapus</button></div>`).join('')
+      : '<div class="empty"><b>Belum ada catatan</b>Tekan "Keluar" di kartu Absen tim, atau catat manual.</div>'}
+    <div class="acts" style="margin-top:12px"><button class="btn p" data-act="keluarbaru">+ Catat manual</button>
+      <button class="btn" data-act="tutup">Tutup</button></div>`);
+}
 function simpanLemburIzin(){
   save();
   if(sbOn()) sbPengaturan('lembur_izin', JSON.stringify(DB.lemburIzin||[]));
@@ -6703,6 +6778,45 @@ document.addEventListener('click', async e=>{
       const bk = presensiTerbuka(me.id);
       if(!bk){ toast('Belum ada sesi lembur terbuka'); break; }
       sheetKamera('pulang', bk.resmi_lembur ? 'lembur' : 'absen'); break;
+    }
+    case 'keluarmulai': {
+      if(!can('uang')){ toast('Khusus pemilik'); break; }
+      const uK = (DB.users||[]).find(x=>x.id === d.id); if(!uK) break;
+      if(keluarTerbuka(uK.id)){ render(); break; }
+      const nowK = new Date();
+      DB.keluarKantor = (DB.keluarKantor||[]).filter(x=>x.tgl >= new Date(nowK.getTime() - 400*864e5).toISOString().slice(0,10));
+      DB.keluarKantor.push({id:uid('KK'), uid:uK.id, nama:uK.nama, tgl:tglKunci(), mulai:nowK.toISOString(), selesai:null, ket:'', oleh:me.nama});
+      catat('edit', 'presensi', uK.id, 'Keluar tanpa tugas ' + uK.nama + ' mulai ' + jamSaja(nowK.toISOString()), '', 'keluar');
+      simpanKeluarKantor(); segeraSinkron(); toast(uK.nama + ' dicatat keluar ' + jamSaja(nowK.toISOString())); render(); break;
+    }
+    case 'keluarkembali': {
+      if(!can('uang')){ toast('Khusus pemilik'); break; }
+      const kk = keluarTerbuka(d.id); if(!kk){ render(); break; }
+      kk.selesai = new Date().toISOString();
+      catat('edit', 'presensi', kk.uid, 'Kembali ' + kk.nama + ' (' + jamTeks(keluarMenit(kk)) + ' keluar tanpa tugas)', 'keluar', 'kembali');
+      simpanKeluarKantor(); segeraSinkron(); toast(kk.nama + ' kembali · ' + jamTeks(keluarMenit(kk)) + ' dipotong'); render(); break;
+    }
+    case 'keluardaftar': if(!can('uang')){ toast('Khusus pemilik'); break; } sheetKeluarDaftar(); break;
+    case 'keluarbaru': if(!can('uang')){ toast('Khusus pemilik'); break; } sheetKeluarBaru(); break;
+    case 'keluarsimpan': {
+      if(!can('uang')){ toast('Khusus pemilik'); break; }
+      const uS = (DB.users||[]).find(x=>x.id === $('#kkUid').value); if(!uS){ toast('Pilih anggota tim'); break; }
+      const tS = $('#kkTgl').value, m1 = $('#kkMulai').value, m2 = $('#kkSelesai').value;
+      if(!tS || !m1 || !m2){ toast('Isi tanggal, jam keluar, dan jam kembali'); break; }
+      const iso1 = new Date(tS + 'T' + m1 + ':00').toISOString(), iso2 = new Date(tS + 'T' + m2 + ':00').toISOString();
+      if(iso2 <= iso1){ toast('Jam kembali harus setelah jam keluar'); break; }
+      const xS = {id:uid('KK'), uid:uS.id, nama:uS.nama, tgl:tS, mulai:iso1, selesai:iso2, ket:($('#kkKet').value||'').trim(), oleh:me.nama};
+      DB.keluarKantor = (DB.keluarKantor||[]).concat([xS]);
+      catat('edit', 'presensi', uS.id, 'Catat keluar tanpa tugas ' + uS.nama + ' ' + tS + ' ' + m1 + '–' + m2, '', jamTeks(keluarMenit(xS)));
+      simpanKeluarKantor(); segeraSinkron(); toast('Dicatat · ' + jamTeks(keluarMenit(xS)) + ' dipotong'); sheetKeluarDaftar(); render(); break;
+    }
+    case 'keluarhapus': {
+      if(!can('uang')){ toast('Khusus pemilik'); break; }
+      const xH = (DB.keluarKantor||[]).find(x=>x.id === d.id); if(!xH) break;
+      if(!confirm('Hapus catatan keluar ' + xH.nama + ' ' + tglId(xH.tgl) + '?')) break;
+      DB.keluarKantor = DB.keluarKantor.filter(x=>x.id !== xH.id);
+      catat('hapus', 'presensi', xH.uid, 'Hapus catatan keluar ' + xH.nama + ' ' + xH.tgl, jamTeks(keluarMenit(xH)), '');
+      simpanKeluarKantor(); segeraSinkron(); toast('Catatan dihapus'); sheetKeluarDaftar(); render(); break;
     }
     case 'izinlembur': {
       if(!can('uang')){ toast('Khusus pemilik'); break; }
@@ -8442,6 +8556,9 @@ async function sbTarik(){                       // ambil data dari server
     if(set.usaha_potonganTelatRp != null) DB.usaha.potonganTelatRp = Number(set.usaha_potonganTelatRp) || 0;
     if(set.usaha_potonganTanpaAbsenRp != null && set.usaha_potonganTanpaAbsenRp !== '')
       DB.usaha.potonganTanpaAbsenRp = Number(set.usaha_potonganTanpaAbsenRp) || 0;
+    if(set.keluar_kantor != null){
+      try{ const L4 = JSON.parse(set.keluar_kantor || '[]'); if(Array.isArray(L4)) DB.keluarKantor = L4.filter(x=>x && x.id && x.uid); }catch(e){}
+    }
     if(set.lembur_izin != null){
       try{ const L3 = JSON.parse(set.lembur_izin || '[]'); if(Array.isArray(L3)) DB.lemburIzin = L3.filter(x=>x && x.uid && x.tgl); }catch(e){}
     }
