@@ -534,6 +534,7 @@ function lengkapi(d){
   if(d.usaha.potonganTanpaAbsenRp == null) d.usaha.potonganTanpaAbsenRp = POTONGAN_TANPA_ABSEN_BAWAAN;
   if(!Array.isArray(d.liburUsaha)) d.liburUsaha = [];
   if(!Array.isArray(d.lemburDitolak)) d.lemburDitolak = [];
+  if(!Array.isArray(d.lemburIzin)) d.lemburIzin = [];
   if(d.usaha.jamOpMulai == null) d.usaha.jamOpMulai = b.usaha.jamOpMulai;
   if(d.usaha.jamOpSelesai == null) d.usaha.jamOpSelesai = b.usaha.jamOpSelesai;
   return d;
@@ -1200,7 +1201,7 @@ function catat(aksi, tabel, rekid, judul, sebelum, sesudah){
   sbSimpan('log', [r]);          // permanen di server; kalau gagal masuk antre
   return r;
 }
-const VERSI = '4.7';
+const VERSI = '4.9';
 /* ================= ATURAN PENGUBAHAN DATA =================
    UANG — jumlah diterima hanya boleh NAIK di tangan karyawan.
    Pelanggan bayar 50rb pagi lalu 70rb sore? Karyawan tinggal mengubah
@@ -1893,6 +1894,7 @@ function buatCadangan(){
     komisi: DB.komisi || {},
     libur_usaha: DB.liburUsaha || [],
     lembur_ditolak: DB.lemburDitolak || [],
+    lembur_izin: DB.lemburIzin || [],
     kehadiran: DB.kehadiran || [],
     /* titip voucher ke toko */
     voucher: {jenis:DB.vJenis||[], toko:DB.vToko||[], sesi:DB.vSesi||[], detail:DB.vDetail||[],
@@ -1932,7 +1934,7 @@ function dariCadangan(o, lama){
     tiket: o.tiket || [], psb: o.psb || [], log: o.riwayat || [],
     users: (o.pengguna || []).map(u=>Object.assign({}, u, {pin: pinLama[u.id] || null})),
     presensi: o.presensi || [], absen: o.absen || [], kasbon: o.kasbon || [], gaji: o.gaji || [],
-    komisi: o.komisi || {}, liburUsaha: o.libur_usaha || [], lemburDitolak: o.lembur_ditolak || [], kehadiran: o.kehadiran || [],
+    komisi: o.komisi || {}, liburUsaha: o.libur_usaha || [], lemburDitolak: o.lembur_ditolak || [], lemburIzin: o.lembur_izin || [], kehadiran: o.kehadiran || [],
     vJenis: v.jenis || [], vToko: v.toko || [], vSesi: v.sesi || [], vDetail: v.detail || [],
     vStok: v.stok || [], vJual: v.jual || [], vTutup: v.tutup || [], vHutang: v.hutang || [],
     server: lama.server || b.server, antre: lama.antre || [], perangkat: lama.perangkat || b.perangkat
@@ -3698,7 +3700,7 @@ function vPresensi(){
           : `<button class="btn p w" data-act="presensipulang">🔴 Absen Pulang (sesi berjalan sejak ${jamSaja(buka.masuk)})</button>`)
       : (()=>{ const st = statusTombolPresensi(me, d.getDay(), rekapSaya.iniLibur, sesiKini);
           return `<button class="btn ${st.masuk?'g':'kunci'} w" data-act="${st.masuk?'presensimasuk':'terkunci'}" data-pesan="${esc(st.pesanMasuk||'Belum bisa absen masuk sekarang')}">${st.masuk?'🟢':'🔒'} Absen Masuk${(sesiKini.length && J.sesi.length <= 1)? ' (sesi '+(sesiKini.length+1)+')':''}</button>
-             ${!lemburBolehTanggal(tglKunci()) ? '' : `<button class="btn ${st.lembur?'w':'kunci'}" style="margin-top:6px" data-act="${st.lembur?'lemburmulai':'terkunci'}" data-pesan="${esc(st.pesanLembur||'Belum bisa mulai lembur sekarang')}">${st.lembur?'🕒':'🔒'} Mulai Lembur <span style="color:var(--ink2);font-weight:400">(foto wajib)</span></button>`}
+             <button class="btn ${st.lembur?'w':'kunci'}" style="margin-top:6px" data-act="${st.lembur?'lemburmulai':'terkunci'}" data-pesan="${esc(st.pesanLembur||'Belum bisa mulai lembur sekarang')}">${st.lembur?'🕒':'🔒'} Mulai Lembur <span style="color:var(--ink2);font-weight:400">(foto wajib)</span></button>
              ${!st.masuk && st.pesanMasuk? `<div style="font-size:11.5px;color:var(--ink2);margin-top:8px">${esc(st.pesanMasuk)}</div>` : ''}`; })()}
   </div>`;
 
@@ -3748,7 +3750,10 @@ function vPresensi(){
     return `<div class="row"${ss.length? ' data-presensi="'+ss[ss.length-1].id+'" style="cursor:pointer"':''}>
       <div class="nm"><b>${esc(u.nama)}</b><span>${ket}</span>
         ${ss.length? `<span style="display:block;font-size:11px">${jamTeks(rh.normal)} kerja${rh.lembur? ' · '+jamTeks(rh.lembur)+' lembur':''}${rh.telat.length? ' · <span style="color:var(--alert)">telat</span>':''}</span>`:''}</div>
-      <div style="font-size:12px;font-weight:700;color:${warna}">${!ss.length?'Belum':bk?'Di tempat':'Pulang'}</div>
+      <div style="text-align:right"><div style="font-size:12px;font-weight:700;color:${warna}">${!ss.length?'Belum':bk?'Di tempat':'Pulang'}</div>
+        ${u.peran==='karyawan' && !lemburBolehTanggal(tglKunci()) ? (lemburDiizinkan(u.id, tglKunci())
+          ? `<button class="btn sm" style="margin-top:6px" data-act="izinlembur" data-id="${u.id}">🔒 Kunci lagi lembur</button>`
+          : `<button class="btn sm p" style="margin-top:6px" data-act="izinlembur" data-id="${u.id}">🔓 Izinkan lembur</button>`) : ''}</div>
     </div>`; }).join('')}
   </div>`;
 
@@ -3765,7 +3770,7 @@ function vPresensi(){
           <span style="font-size:10.5px;color:var(--ink2)">upah lembur</span></div>
       </div>`; }).join('') || '<div class="empty"><b>Belum ada anggota tim</b></div>'}
     <div style="font-size:11px;color:var(--ink2);margin-top:8px">
-      Lembur <b>hanya hari Minggu</b> (sejak 26 Nov 2026), lewat tombol "Mulai Lembur", dan baru dibayar setelah disetujui pemilik. Senin–Sabtu tidak ada lembur — datang lebih awal atau pulang lewat jadwal tidak dibayar lembur. Jam di luar jadwal lewat absen biasa (pulang telat dsb.) tidak dihitung lembur.
+      Lembur lewat tombol "Mulai Lembur" dan baru dibayar setelah disetujui pemilik. Hari Minggu tombolnya terbuka; Senin–Sabtu terkunci kecuali pemilik menekan "Izinkan lembur" untuk orang itu hari itu. Datang lebih awal atau pulang lewat jadwal tanpa tombol Lembur tidak dibayar lembur. Jam di luar jadwal lewat absen biasa (pulang telat dsb.) tidak dihitung lembur.
       Jam lembur yang bersamaan dengan gangguan yang sudah disahkan (siaga) dibayar ${Math.round(SIAGA_PENGALI*100)}% dari tarif lembur biasa, karena gangguannya sudah dihargai lewat poin &amp; bonus.
       ${DB.usaha.potongTelat? 'Potongan telat aktif: gaji pokok ÷ ' + HARI_KERJA + ' ÷ jam wajib per jam (per orang) — atur di Setelan.' : ''}
       Atur jadwal tiap orang lewat Menu &rsaquo; Tim &amp; PIN.
@@ -4583,7 +4588,7 @@ function sheetUser(id, jadiPemilik){
       </select>
       <div style="font-size:11px;color:var(--ink2);margin-top:6px">
         Kosongkan upah lembur untuk memakai hitungan otomatis: gaji pokok ÷ ${HARI_KERJA} hari ÷ jam wajib.
-        Lembur <b>hanya hari Minggu</b> (sejak 26 Nov 2026), lewat tombol "Mulai Lembur", dan baru dibayar setelah disetujui pemilik. Senin–Sabtu tidak ada lembur — datang lebih awal atau pulang lewat jadwal tidak dibayar lembur.
+        Lembur lewat tombol "Mulai Lembur" dan baru dibayar setelah disetujui pemilik. Hari Minggu tombolnya terbuka; Senin–Sabtu terkunci kecuali pemilik menekan "Izinkan lembur" untuk orang itu hari itu. Datang lebih awal atau pulang lewat jadwal tanpa tombol Lembur tidak dibayar lembur.
         Jam wajib &amp; upah lembur berlaku sama untuk Senin–Sabtu; yang beda cuma jam kerjanya.
       </div>
     </div>`:''}
@@ -5737,6 +5742,16 @@ const lihatUpahLembur = () => !!(me && can('uang'));
 /* Keputusan pemilik 29 Nov 2026: status "menunggu persetujuan" lembur
    hanya terlihat oleh pemilik. */
 const lihatMenungguLembur = () => !!(me && can('uang'));
+/* Keputusan pemilik 29 Nov 2026: tombol Lembur tampil tiap hari. Selain hari
+   Minggu tombolnya terkunci, kecuali pemilik membukanya secara manual untuk
+   karyawan itu pada tanggal itu (tombol "Izinkan lembur" di kartu Absen tim).
+   Izin disimpan di tabel pengaturan (kunci "lembur_izin") supaya semua HP sama. */
+const lemburDiizinkan = (uid, tgl) => (DB.lemburIzin||[]).some(x=>x.uid === uid && x.tgl === String(tgl||'').slice(0,10));
+const lemburBoleh = (uid, tgl) => lemburBolehTanggal(tgl) || lemburDiizinkan(uid, tgl);
+function simpanLemburIzin(){
+  save();
+  if(sbOn()) sbPengaturan('lembur_izin', JSON.stringify(DB.lemburIzin||[]));
+}
 function lemburBolehTanggal(tgl){
   const t = String(tgl || '').slice(0,10);
   return t < LEMBUR_HANYA_MINGGU_MULAI || new Date(t + 'T00:00:00').getDay() === 0;
@@ -5750,7 +5765,7 @@ function simpanLemburDitolak(){
   save();
   if(sbOn()) sbPengaturan('lembur_ditolak', JSON.stringify(DB.lemburDitolak||[]));
 }
-const lemburPerluSetuju = a => !!(a && a.resmi_lembur && !a.lembur_disetujui && !lemburDitolak(a.id) && lemburBolehTanggal(a.tanggal)
+const lemburPerluSetuju = a => !!(a && a.resmi_lembur && !a.lembur_disetujui && !lemburDitolak(a.id) && lemburBoleh(a.user_id, a.tanggal)
   && String(a.tanggal||'') >= LEMBUR_SETUJU_MULAI);
 /* Batas maksimal per SESI lembur di hari libur (lihat rekapHari) — bukan
    batas total sehari, tapi per sesi. Kalau masih lanjut kerja setelah 2
@@ -5839,7 +5854,7 @@ function jamHM(menit){ menit = ((menit % 1440) + 1440) % 1440;
       BATAS_LEMBUR_SESI_MENIT). */
 function statusTombolPresensi(u, hari, iniLibur, sesiHariIni){
   const st = statusTombolPresensiDasar(u, hari, iniLibur, sesiHariIni);
-  if(!lemburBolehTanggal(tglKunci())){ st.lembur = false; st.pesanLembur = 'Lembur hanya hari Minggu'; }
+  if(!lemburBoleh(u && u.id, tglKunci())){ st.lembur = false; st.pesanLembur = '-'; }   // terkunci tanpa pesan (permintaan pemilik 29 Nov)
   return st;
 }
 function statusTombolPresensiDasar(u, hari, iniLibur, sesiHariIni){
@@ -5974,7 +5989,7 @@ function rekapHari(u, tanggal, sesiAbsen){
        lembur_pra_shift (Pasal 5) dipisah, dibayar tarif flat, bukan tarif
        lembur pribadi. */
     if(a.resmi_lembur){
-      if(lemburDitolak(a.id) || !lemburBolehTanggal(tanggal)){
+      if(lemburDitolak(a.id) || !lemburBoleh(u && u.id, tanggal)){
         /* ditolak, atau lembur di hari selain Minggu (sejak 26 Nov 2026):
            lembur tidak dibayar; jam di dalam jadwal tetap jam kerja */
         let dT = 0, jT = 0;
@@ -6657,7 +6672,7 @@ document.addEventListener('click', async e=>{
       render(); break; }
     case 'keluar': kunci(); break;
     case 'aturanabsen': sheetAturanAbsen(); break;
-    case 'terkunci': toast(d.pesan || 'Belum bisa sekarang'); break;
+    case 'terkunci': if(d.pesan !== '-') toast(d.pesan || 'Belum bisa sekarang'); break;
     case 'presensimasuk': {
       if(presensiTerbuka(me.id)){ toast('Sesi sebelumnya belum ditutup — absen pulang dulu'); break; }
       const sesiHariIni1 = presensiHariIni(me.id);
@@ -6689,13 +6704,29 @@ document.addEventListener('click', async e=>{
       if(!bk){ toast('Belum ada sesi lembur terbuka'); break; }
       sheetKamera('pulang', bk.resmi_lembur ? 'lembur' : 'absen'); break;
     }
+    case 'izinlembur': {
+      if(!can('uang')){ toast('Khusus pemilik'); break; }
+      const uI = (DB.users||[]).find(x=>x.id === d.id); if(!uI) break;
+      const tI = tglKunci();
+      if(lemburDiizinkan(uI.id, tI)){
+        DB.lemburIzin = (DB.lemburIzin||[]).filter(x=>!(x.uid === uI.id && x.tgl === tI));
+        catat('edit', 'presensi', uI.id, 'Kunci lagi tombol lembur ' + uI.nama + ' ' + tI, 'diizinkan', 'terkunci');
+        toast('Tombol lembur ' + uI.nama + ' dikunci lagi');
+      } else {
+        DB.lemburIzin = (DB.lemburIzin||[]).filter(x=>x.tgl >= new Date(Date.parse(tI + 'T00:00:00') - 60*864e5).toISOString().slice(0,10));
+        DB.lemburIzin.push({uid:uI.id, nama:uI.nama, tgl:tI, oleh:me.nama, waktu:new Date().toISOString()});
+        catat('edit', 'presensi', uI.id, 'Izinkan lembur ' + uI.nama + ' ' + tI, 'terkunci', 'diizinkan');
+        toast('Lembur ' + uI.nama + ' hari ini diizinkan');
+      }
+      simpanLemburIzin(); segeraSinkron(); render(); break;
+    }
     case 'lemburlanjut': {
       /* Pasal 8: sesi lembur sudah lewat 2 jam — tutup sesi ini & langsung
          buka sesi lembur baru, tanpa perlu foto ulang, supaya kerja tidak
          terputus di lapangan. */
       const bk2 = presensiTerbuka(me.id);
       if(!bk2 || !bk2.resmi_lembur){ toast('Tidak ada sesi lembur berjalan'); break; }
-      if(!lemburBolehTanggal(bk2.tanggal)){ toast('Lembur hanya hari Minggu'); break; }
+      if(!lemburBoleh(bk2.user_id, bk2.tanggal)){ toast('Lembur tidak bisa dilanjutkan'); break; }
       if(!confirm('Sesi lembur ini sudah 2 jam. Lanjut ke sesi lembur baru?')) break;
       const sekarang = new Date().toISOString();
       bk2.pulang = sekarang; save();
@@ -8411,6 +8442,9 @@ async function sbTarik(){                       // ambil data dari server
     if(set.usaha_potonganTelatRp != null) DB.usaha.potonganTelatRp = Number(set.usaha_potonganTelatRp) || 0;
     if(set.usaha_potonganTanpaAbsenRp != null && set.usaha_potonganTanpaAbsenRp !== '')
       DB.usaha.potonganTanpaAbsenRp = Number(set.usaha_potonganTanpaAbsenRp) || 0;
+    if(set.lembur_izin != null){
+      try{ const L3 = JSON.parse(set.lembur_izin || '[]'); if(Array.isArray(L3)) DB.lemburIzin = L3.filter(x=>x && x.uid && x.tgl); }catch(e){}
+    }
     if(set.lembur_ditolak != null){
       try{ const L2 = JSON.parse(set.lembur_ditolak || '[]'); if(Array.isArray(L2)) DB.lemburDitolak = L2.filter(x=>x && x.id); }catch(e){}
     }
