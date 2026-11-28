@@ -1201,7 +1201,7 @@ function catat(aksi, tabel, rekid, judul, sebelum, sesudah){
   sbSimpan('log', [r]);          // permanen di server; kalau gagal masuk antre
   return r;
 }
-const VERSI = '4.10';
+const VERSI = '4.11';
 /* ================= ATURAN PENGUBAHAN DATA =================
    UANG — jumlah diterima hanya boleh NAIK di tangan karyawan.
    Pelanggan bayar 50rb pagi lalu 70rb sore? Karyawan tinggal mengubah
@@ -3724,10 +3724,14 @@ function vPresensi(){
     </tbody></table>
   </div>`;
 
-  const milikSaya = presensiOrang(me.id);
+  /* Riwayat absen saya: hanya 3 hari terakhir yang ada absennya
+     (permintaan pemilik 29 Nov 2026). */
+  const milikSemua = presensiOrang(me.id);
+  const tigaHari = [...new Set(milikSemua.map(x=>x.tanggal))].sort().reverse().slice(0,3);
+  const milikSaya = milikSemua.filter(x=>tigaHari.indexOf(x.tanggal) >= 0);
   const riwayatSaya = `
-  <div class="card"><h3>Riwayat absen saya</h3>
-  ${milikSaya.length ? milikSaya.slice(0,40).map(a=>`<div class="row" data-presensi="${a.id}" style="cursor:pointer">
+  <div class="card"><h3>Riwayat absen saya <span style="font-size:11px;font-weight:400;color:var(--ink2)">· 3 hari terakhir</span></h3>
+  ${milikSaya.length ? milikSaya.map(a=>`<div class="row" data-presensi="${a.id}" style="cursor:pointer">
     <div class="nm"><b>${esc(tglId(a.tanggal))}${a.resmi_lembur? ' · 🕒 Lembur':''}</b><span>Masuk ${jamSaja(a.masuk)}${a.pulang? ' · Pulang '+jamSaja(a.pulang)+' · '+selisihTeks(a.masuk,a.pulang) : ' · <span style="color:var(--alert)">belum absen pulang</span>'}${a.lat_masuk? ' · 📍':''}</span></div>
     <div style="font-size:11px;color:var(--ink2)">lihat &rsaquo;</div>
   </div>`).join('') : '<div class="empty"><b>Belum ada riwayat</b>Absen Anda akan muncul di sini.</div>'}
