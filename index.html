@@ -1200,7 +1200,7 @@ function catat(aksi, tabel, rekid, judul, sebelum, sesudah){
   sbSimpan('log', [r]);          // permanen di server; kalau gagal masuk antre
   return r;
 }
-const VERSI = '4.6';
+const VERSI = '4.7';
 /* ================= ATURAN PENGUBAHAN DATA =================
    UANG — jumlah diterima hanya boleh NAIK di tangan karyawan.
    Pelanggan bayar 50rb pagi lalu 70rb sore? Karyawan tinggal mengubah
@@ -3529,8 +3529,9 @@ async function sheetPresensi(id){
       Jarak titik masuk ke titik pulang: ${jarak} meter${jarak>500? ' — cukup jauh, perlu ditanyakan':''}</div>`:''}
     ${a.resmi_lembur ? (()=>{
       const st = lemburDitolak(a.id) ? 'ditolak' : (lemburPerluSetuju(a) ? 'menunggu' : 'disetujui');
-      const warna = {ditolak:'var(--alert)', menunggu:'var(--belum)', disetujui:'var(--lunas)'}[st];
-      const label = {ditolak:'❌ Lembur DITOLAK — tidak dibayar', menunggu:'⏳ Lembur menunggu persetujuan — belum dibayar', disetujui:'✅ Lembur disetujui — dibayar'}[st];
+      const warna = (st === 'menunggu' && !lihatMenungguLembur()) ? 'var(--ink)' : {ditolak:'var(--alert)', menunggu:'var(--belum)', disetujui:'var(--lunas)'}[st];
+      const label = (st === 'menunggu' && !lihatMenungguLembur()) ? 'Sesi lembur'
+        : {ditolak:'❌ Lembur DITOLAK — tidak dibayar', menunggu:'⏳ Lembur menunggu persetujuan — belum dibayar', disetujui:'✅ Lembur disetujui — dibayar'}[st];
       return `<div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--paper);font-size:12.5px">
         <b style="color:${warna}">🕒 ${label}</b>${a.lembur_pra_shift ? '<br><span style="color:var(--ink2)">Lembur pra-shift (sebelum jam masuk)</span>' : ''}
         ${can('uang') ? `<div class="fr" style="margin-top:8px">
@@ -3686,7 +3687,7 @@ function vPresensi(){
       ${sesiKini.map((a,i)=>`<div class="row" data-presensi="${a.id}" style="cursor:pointer;margin-top:6px">
         <div class="nm"><b>Sesi ${i+1}${a.resmi_lembur? ' · 🕒 Lembur':''}</b><span>Masuk ${jamSaja(a.masuk)}${a.pulang? ' · Pulang '+jamSaja(a.pulang)+' · '+selisihTeks(a.masuk,a.pulang) : ' · <b style="color:var(--belum)">berjalan</b>'}</span></div>
         <div style="font-size:11px;color:var(--ink2)">lihat &rsaquo;</div></div>`).join('')}
-      <div style="font-size:12px;margin-top:8px">Hari ini: <b>${jamTeks(rekapSaya.normal)}</b> kerja${rekapSaya.lembur? ' · <b style="color:var(--belum)">'+jamTeks(rekapSaya.lembur)+' lembur</b>':''}${rekapSaya.telat.length? ' · <span style="color:var(--alert)">terlambat '+rekapSaya.telat.map(t=>t.menit+' mnt').join(', ')+'</span>':''}${rekapSaya.lemburReview? ' · <span style="color:var(--alert)">'+jamTeks(rekapSaya.lemburReview)+' lembur menunggu persetujuan</span>':''}</div>
+      <div style="font-size:12px;margin-top:8px">Hari ini: <b>${jamTeks(rekapSaya.normal)}</b> kerja${rekapSaya.lembur? ' · <b style="color:var(--belum)">'+jamTeks(rekapSaya.lembur)+' lembur</b>':''}${rekapSaya.telat.length? ' · <span style="color:var(--alert)">terlambat '+rekapSaya.telat.map(t=>t.menit+' mnt').join(', ')+'</span>':''}${rekapSaya.lemburReview && lihatMenungguLembur()? ' · <span style="color:var(--alert)">'+jamTeks(rekapSaya.lemburReview)+' lembur menunggu persetujuan</span>':''}</div>
     </div>`:''}
     ${buka
       ? (buka.resmi_lembur
@@ -3714,7 +3715,7 @@ function vPresensi(){
     <table style="margin-top:10px"><tbody>
       <tr><td>Total jam kerja</td><td class="n">${jamTeks(rk.menitNormal)}</td></tr>
       <tr><td>Total lembur</td><td class="n"${rk.menitLembur?' style="color:var(--belum)"':''}>${jamTeks(rk.menitLembur)}</td></tr>
-      ${rk.menitLemburReview? `<tr><td style="color:var(--alert)">Menunggu persetujuan (belum termasuk)</td><td class="n" style="color:var(--alert)">${jamTeks(rk.menitLemburReview)}</td></tr>`:''}
+      ${rk.menitLemburReview && lihatMenungguLembur()? `<tr><td style="color:var(--alert)">Menunggu persetujuan (belum termasuk)</td><td class="n" style="color:var(--alert)">${jamTeks(rk.menitLemburReview)}</td></tr>`:''}
       ${rk.telat? `<tr><td>Terlambat</td><td class="n" style="color:var(--alert)">${rk.telat}\u00d7 · ${jamTeks(rk.telatMenit)}</td></tr>`:''}
       ${rk.belumTutup? `<tr><td>Lupa absen pulang</td><td class="n" style="color:var(--alert)">${rk.belumTutup}\u00d7</td></tr>`:''}
       ${rk.menitLemburSiaga? `<tr><td style="padding-left:10px;font-size:12px;color:var(--ink2)">&rsaquo; lembur tarif penuh</td>
@@ -5733,6 +5734,9 @@ const LEMBUR_HANYA_MINGGU_MULAI = '2026-11-26';
 /* Keputusan pemilik 26 Nov 2026: nominal upah lembur hanya terlihat oleh
    pemilik. Karyawan tetap melihat JAM lemburnya, tapi tidak rupiahnya. */
 const lihatUpahLembur = () => !!(me && can('uang'));
+/* Keputusan pemilik 29 Nov 2026: status "menunggu persetujuan" lembur
+   hanya terlihat oleh pemilik. */
+const lihatMenungguLembur = () => !!(me && can('uang'));
 function lemburBolehTanggal(tgl){
   const t = String(tgl || '').slice(0,10);
   return t < LEMBUR_HANYA_MINGGU_MULAI || new Date(t + 'T00:00:00').getDay() === 0;
