@@ -1202,7 +1202,7 @@ function catat(aksi, tabel, rekid, judul, sebelum, sesudah){
   sbSimpan('log', [r]);          // permanen di server; kalau gagal masuk antre
   return r;
 }
-const VERSI = '4.13';
+const VERSI = '4.14';
 /* ================= ATURAN PENGUBAHAN DATA =================
    UANG — jumlah diterima hanya boleh NAIK di tangan karyawan.
    Pelanggan bayar 50rb pagi lalu 70rb sore? Karyawan tinggal mengubah
@@ -3780,15 +3780,15 @@ function vPresensi(){
       <div class="kpi ok"><div class="lbl">Jam kerja</div><div class="val" style="font-size:15px">${(Math.round(rk.jamNormal*10)/10).toString().replace('.',',')}</div></div>
       <div class="kpi warn"><div class="lbl">Lembur</div><div class="val" style="font-size:15px">${(Math.round(rk.jamLembur*10)/10).toString().replace('.',',')}</div></div>
     </div>
-    <table style="margin-top:10px"><tbody>
+    ${!can('uang') ? '' : `<table style="margin-top:10px"><tbody>
       <tr><td>Total jam kerja</td><td class="n">${jamTeks(rk.menitNormal)}</td></tr>
       <tr><td>Total lembur</td><td class="n"${rk.menitLembur?' style="color:var(--belum)"':''}>${jamTeks(rk.menitLembur)}</td></tr>
       ${rk.menitLemburReview && lihatMenungguLembur()? `<tr><td style="color:var(--alert)">Menunggu persetujuan (belum termasuk)</td><td class="n" style="color:var(--alert)">${jamTeks(rk.menitLemburReview)}</td></tr>`:''}
       ${rk.telat? `<tr><td>Terlambat</td><td class="n" style="color:var(--alert)">${rk.telat}\u00d7 · ${jamTeks(rk.telatMenit)}</td></tr>`:''}
       ${rk.belumTutup? `<tr><td>Lupa absen pulang</td><td class="n" style="color:var(--alert)">${rk.belumTutup}\u00d7</td></tr>`:''}
       ${rk.tarif && lihatUpahLembur()? `<tr class="tot"><td><b>Upah lembur</b></td><td class="n"><b>${rp(rk.upahLembur)}</b></td></tr>`:''}
-    </tbody></table>
-  </div>`;
+    </tbody></table>`}
+  </div>`;   /* rincian tabel hanya untuk pemilik (keputusan 29 Nov 2026) */
 
   /* Riwayat absen saya: hanya 3 hari terakhir yang ada absennya
      (permintaan pemilik 29 Nov 2026). */
