@@ -1202,7 +1202,7 @@ function catat(aksi, tabel, rekid, judul, sebelum, sesudah){
   sbSimpan('log', [r]);          // permanen di server; kalau gagal masuk antre
   return r;
 }
-const VERSI = '4.14';
+const VERSI = '4.15';
 /* ================= ATURAN PENGUBAHAN DATA =================
    UANG — jumlah diterima hanya boleh NAIK di tangan karyawan.
    Pelanggan bayar 50rb pagi lalu 70rb sore? Karyawan tinggal mengubah
@@ -5052,6 +5052,37 @@ function perbaruiPotongKasbon(el){
   const cat = document.getElementById('gKasbonCatatan');
   if(cat) cat.textContent = (+el.value || 0) > maks ? 'Lebih dari batas — yang dipotong ' + rp(maks) + '.' : '';
 }
+/* PERBAIKAN DATA 29 Nov 2026: kasbon lama yang SUDAH dipotong lewat gaji
+   September (Livi 200rb+300rb, Ibnu 100rb+100rb) terhapus dari daftar. Akibatnya
+   potongan Rp500rb/Rp200rb itu dianggap "kelebihan" dan diam-diam menutup
+   kasbon baru (mis. kasbon Livi 26 Nov Rp350rb jadi tidak dipotong). Catatan
+   aslinya dipulihkan dengan id yang sama, hanya bila potongan gaji orang itu
+   memang lebih besar dari total kasbonnya. Aman dijalankan berulang. */
+const KASBON_PULIH = [
+  {id:'Kmu77r4fdkxh', nama:'Liviandi', jml:200000, tgl:'2026-09-19', catatan:'Kebutuhan/00.08 · dipulihkan, lunas lewat gaji Sep', oleh:'Pemilik'},
+  {id:'Kmuxgv84i6lx', nama:'Liviandi', jml:300000, tgl:'2026-10-03', catatan:'dipulihkan, lunas lewat gaji Sep', oleh:'Bukbos'},
+  {id:'Kmu77q65gxne', nama:'Ibnu', jml:100000, tgl:'2026-09-19', catatan:'Kebutuhan/00.08 · dipulihkan, lunas lewat gaji Sep', oleh:'Pemilik'},
+  {id:'Kmuxgy1cy9mj', nama:'Ibnu', jml:100000, tgl:'2026-10-03', catatan:'dipulihkan, lunas lewat gaji Sep', oleh:'Bukbos'}
+];
+let kasbonPulihJalan = false;
+function pulihkanKasbonTerhapus(){
+  if(kasbonPulihJalan || !me || !can('uang')) return;
+  kasbonPulihJalan = true;
+  let ada = 0;
+  for(const nama of [...new Set(KASBON_PULIH.map(k=>k.nama))]){
+    const pinjam = (DB.kasbon||[]).filter(k=>k.nama === nama).reduce((s2,k)=>s2 + (+k.jml||0), 0);
+    const dipotong = (DB.gaji||[]).filter(x=>x.nama === nama && x.dibayarPada).reduce((s2,x)=>s2 + (x.kasbon||0), 0);
+    if(dipotong <= pinjam) continue;
+    for(const k of KASBON_PULIH.filter(k=>k.nama === nama)){
+      if((DB.kasbon||[]).some(x=>x.id === k.id)) continue;
+      DB.kasbon = (DB.kasbon||[]).concat([Object.assign({}, k)]);
+      if(sbOn()) sbKasbon(k);
+      catat('tambah', 'kasbon', k.id, k.nama + ' kasbon ' + rp(k.jml) + ' (dipulihkan, sudah lunas)', '', rp(k.jml));
+      ada++;
+    }
+  }
+  if(ada) save();
+}
 function sisaKasbon(nama, sampaiPeriode){
   const pinjam = (DB.kasbon||[])
     .filter(k=>k.nama === nama && (!sampaiPeriode || String(k.tgl).slice(0,10) <= siklusGaji(sampaiPeriode).d2))
@@ -5415,7 +5446,7 @@ ${(g.diagnosa||[]).length? `<div style="margin-top:12px;background:var(--alert-l
             · gaji ${esc(pLbl(k.periode))}</span></div>
         <div style="display:flex;gap:6px;align-items:center">
           <div class="amt">${rpk(k.jml)}</div>
-          <button class="btn sm d" data-act="hapuskasbon" data-id="${k.id}">Hapus</button>
+          ${k.terpotong > 0 ? '' : `<button class="btn sm d" data-act="hapuskasbon" data-id="${k.id}">Hapus</button>`}
         </div>
       </div>`).join('')}
     </div>
@@ -7666,6 +7697,7 @@ document.addEventListener('click', async e=>{
       if(!k){ toast('Catatan tidak ditemukan'); break; }
       const st = statusKasbon(k.nama).find(x=>x.id === k.id);
       const sudahPotong = st && st.terpotong > 0;
+      if(sudahPotong){ toast('Kasbon ini sudah dipotong dari gaji — tidak bisa dihapus'); break; }
       if(!confirm('Hapus kasbon ' + rp(k.jml) + ' milik ' + k.nama + ' (' + tglId(k.tgl) + ')?\n\n'
         + (sudahPotong
           ? '⚠️ Kasbon ini SUDAH dipotong dari gaji sebesar ' + rp(st.terpotong) + '. Menghapusnya TIDAK mengembalikan uang potongan itu ke karyawan, '
@@ -9650,6 +9682,7 @@ function renderBody(keepFocus){
 }
 function render(){
   if(!me) return drawLock();
+  pulihkanKasbonTerhapus();
   if(!can(view)) view = 'beranda';
   $('#meLbl').textContent = me.nama + (me.peran==='owner' ? ' · Pemilik' : ' · Tim');
   $('#bnama').firstChild.nodeValue = DB.usaha.nama;
