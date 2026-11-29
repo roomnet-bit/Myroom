@@ -1202,7 +1202,7 @@ function catat(aksi, tabel, rekid, judul, sebelum, sesudah){
   sbSimpan('log', [r]);          // permanen di server; kalau gagal masuk antre
   return r;
 }
-const VERSI = '4.12';
+const VERSI = '4.13';
 /* ================= ATURAN PENGUBAHAN DATA =================
    UANG — jumlah diterima hanya boleh NAIK di tangan karyawan.
    Pelanggan bayar 50rb pagi lalu 70rb sore? Karyawan tinggal mengubah
@@ -1468,6 +1468,17 @@ function cetakA4(judul, isiHtml){
       .rk .n{text-align:right;white-space:nowrap;font-family:ui-monospace,Menlo,Consolas,monospace}
       .rk tr.t td{font-weight:800;border-top:1px solid #2A1416;border-bottom:none}
       .ket{font-size:10.5px;color:#7A5A5C;margin-top:5px;line-height:1.55}
+      .hal.ringkas{min-height:auto;padding:16mm 18mm}
+      .ringkas .kop .kanan b.slipjudul{font-size:16px}
+      .ringkas .r2 td{padding:9px 10px}
+      .ringkas .kt{color:#7A5A5C;font-size:12px;margin-left:4px}
+      .ringkas .kas{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:22px;border:1px solid #EBD8D8}
+      .ringkas .kas th{text-align:left;background:#FBF3F3;padding:7px 10px;font-size:11.5px;letter-spacing:.5px}
+      .ringkas .kas td{padding:6px 10px;border-top:1px solid #F3E7E7}
+      .ringkas .kas td:last-child{text-align:right;font-family:ui-monospace,Menlo,Consolas,monospace}
+      .ringkas .kas tr.sisa td{font-weight:800}
+      .ringkas .ttd{display:flex;justify-content:space-between;margin-top:34px;font-size:12.5px;text-align:center}
+      .ringkas .ttd div{width:45%}
       td .ket{margin:0}
       .ttd{display:flex;justify-content:space-between;margin-top:52px;font-size:13px}
       .ttd div{width:38%;text-align:center}
@@ -1655,6 +1666,45 @@ function rincianSlipTeks(g){
     out.push('Dipotong gaji ini : -' + rp(g.kasbon || 0), 'Sisa setelah gajian : ' + rp(g.kasbonAkhir));
   }
   return out.join('\n');
+}
+
+/* Slip gaji RINGKAS (keputusan pemilik 29 Nov 2026): satu halaman, hanya
+   pos uang utama + kotak kasbon + tanda tangan. Slip lengkap (halamanSlipA4)
+   tetap ada untuk pengecekan pemilik lewat tombol "Slip lengkap". */
+function halamanSlipRingkas(g, periode, namaUsaha){
+  const jam = x => String(Math.round(x*10)/10).replace('.',',');
+  const baris = (lbl, ket, nilai, kelas) => `<tr class="${kelas||''}"><td>${lbl}${ket ? ' <span class="kt">' + ket + '</span>' : ''}</td><td>${nilai}</td></tr>`;
+  const r = [];
+  r.push(baris('Gaji pokok', '', rp(g.pokok)));
+  if(g.potonganAlpa)      r.push(baris('Alpa', g.alpa + ' hari', '−' + rp(g.potonganAlpa), 'kurang'));
+  if(g.potonganTelat)     r.push(baris('Telat', g.kaliTelat + '× · ' + jamTeks(g.menitTelat), '−' + rp(g.potonganTelat), 'kurang'));
+  if(g.potonganTanpaMasuk)r.push(baris('Tanpa absen masuk', g.hariTanpaAbsenMasuk + ' hari', '−' + rp(g.potonganTanpaMasuk), 'kurang'));
+  if(g.potonganKeluar)    r.push(baris('Keluar tanpa tugas', jamTeks(g.menitKeluar), '−' + rp(g.potonganKeluar), 'kurang'));
+  if(g.upahLembur)        r.push(baris('Lembur', jam(g.jamLembur) + ' jam', '+' + rp(g.upahLembur), 'tambah'));
+  if(g.bonus)             r.push(baris('Bonus', poinTeks(g.poin) + ' poin', '+' + rp(g.bonus), 'tambah'));
+  if(g.komisiJml)         r.push(baris('Komisi', esc(g.komisiKet||''), '+' + rp(g.komisiJml), 'tambah'));
+  if(g.kasbon)            r.push(baris('Potong kasbon', '', '−' + rp(g.kasbon), 'kurang'));
+  const hadir = [g.hariHadir + ' hari hadir', jam(g.jamKerja) + ' jam kerja',
+    g.alpa ? g.alpa + ' alpa' : '', g.izin ? g.izin + ' izin' : '', g.sakit ? g.sakit + ' sakit' : '', g.cuti ? g.cuti + ' cuti' : ''].filter(Boolean).join(' · ');
+  return `<div class="hal ringkas">
+    <div class="kop"><div><h1>${esc(namaUsaha)}</h1><div class="sub">${esc(DB.usaha.alamat || 'Layanan internet')}</div></div>
+      <div class="kanan"><b class="slipjudul">SLIP GAJI</b>${esc(noSlip(g.nama, periode))}</div></div>
+    <table class="data"><tbody>
+      <tr><td>Nama</td><td><b>${esc(g.nama)}</b></td></tr>
+      <tr><td>Periode</td><td>${esc(g.siklusTeks)}</td></tr>
+      <tr><td>Tanggal gajian</td><td>${esc(g.tglBayar)}</td></tr>
+      <tr><td>Kehadiran</td><td>${hadir}</td></tr>
+    </tbody></table>
+    <table class="rinci r2"><tbody>${r.join('')}
+      <tr class="jml"><td>JUMLAH DITERIMA</td><td>${rp(g.total)}</td></tr></tbody></table>
+    ${(g.kasbonAwal || g.kasbonBaruJml || g.kasbon || g.kasbonAkhir) ? `<table class="kas"><tbody>
+      <tr><th colspan="2">Kasbon</th></tr>
+      ${g.kasbonAwal ? `<tr><td>Sisa kasbon sebelumnya</td><td>${rp(g.kasbonAwal)}</td></tr>` : ''}
+      ${g.kasbonBaruJml ? `<tr><td>Kasbon baru (${g.kasbonBaru.map(k=>tglSingkat(String(k.tgl).slice(0,10))).join(', ')})</td><td>${rp(g.kasbonBaruJml)}</td></tr>` : ''}
+      <tr><td>Dipotong gaji ini</td><td>−${rp(g.kasbon||0)}</td></tr>
+      <tr class="sisa"><td>Sisa kasbon</td><td>${rp(g.kasbonAkhir)}</td></tr></tbody></table>` : ''}
+    <div class="ttd"><div>Penerima<br><br><br><br>( ${esc(g.nama)} )</div><div>Pemilik<br><br><br><br>( .................... )</div></div>
+  </div>`;
 }
 
 function halamanSlipA4(g, periode, namaUsaha){
@@ -5469,32 +5519,35 @@ function noSlip(nama, periode){
 }
 
 function teksSlip(g, periode){
+  /* versi ringkas, isinya sama dengan slip cetak ringkas */
+  const jam = x => String(Math.round(x*10)/10).replace('.',',');
   const baris = [];
-  baris.push('Gaji pokok   : ' + rp(g.pokok));
-  if(g.alpa)     baris.push('Alpa ' + g.alpa + ' hari   : -' + rp(g.potonganAlpa));
-  if(g.potonganTelat) baris.push('Telat ' + g.kaliTelat + 'x (' + jamTeks(g.menitTelat) + ')   : -' + rp(g.potonganTelat));
-  if(g.potonganKeluar) baris.push('Keluar tanpa tugas (' + jamTeks(g.menitKeluar) + ')   : -' + rp(g.potonganKeluar));
-  if(g.potonganTanpaMasuk) baris.push('Tanpa absen masuk ' + g.hariTanpaAbsenMasuk + ' hari   : -' + rp(g.potonganTanpaMasuk));
-  if(g.bonus)    baris.push('Bonus ' + poinTeks(g.poin) + ' poin : +' + rp(g.bonus));
-  if(g.komisiJml) baris.push('Komisi & apresiasi' + (g.komisiKet? ' ('+g.komisiKet+')':'') + ' : +' + rp(g.komisiJml));
-  if(g.upahLembur) baris.push('Lembur ' + String(g.jamLembur).replace('.',',') + ' jam : +' + rp(g.upahLembur));
-  if(g.upahLemburSiaga) baris.push('  (termasuk ' + String(g.jamLemburSiaga).replace('.',',') + ' jam tarif siaga : +' + rp(g.upahLemburSiaga) + ')');
-  if(g.upahLemburPraShift) baris.push('  (termasuk ' + String(g.jamLemburPraShift).replace('.',',') + ' jam lembur pra-shift : +' + rp(g.upahLemburPraShift) + ')');
-  if(g.kasbon)   baris.push('Potong kasbon: -' + rp(g.kasbon));
-  const sisa = g.sudah ? sisaKasbon(g.nama, periode) : Math.max(0, g.sisaKasbon - g.kasbon);
+  baris.push('Gaji pokok : ' + rp(g.pokok));
+  if(g.potonganAlpa) baris.push('Alpa ' + g.alpa + ' hari : -' + rp(g.potonganAlpa));
+  if(g.potonganTelat) baris.push('Telat ' + g.kaliTelat + 'x (' + jamTeks(g.menitTelat) + ') : -' + rp(g.potonganTelat));
+  if(g.potonganTanpaMasuk) baris.push('Tanpa absen masuk ' + g.hariTanpaAbsenMasuk + ' hari : -' + rp(g.potonganTanpaMasuk));
+  if(g.potonganKeluar) baris.push('Keluar tanpa tugas (' + jamTeks(g.menitKeluar) + ') : -' + rp(g.potonganKeluar));
+  if(g.upahLembur) baris.push('Lembur ' + jam(g.jamLembur) + ' jam : +' + rp(g.upahLembur));
+  if(g.bonus) baris.push('Bonus ' + poinTeks(g.poin) + ' poin : +' + rp(g.bonus));
+  if(g.komisiJml) baris.push('Komisi' + (g.komisiKet ? ' (' + g.komisiKet + ')' : '') + ' : +' + rp(g.komisiJml));
+  if(g.kasbon) baris.push('Potong kasbon : -' + rp(g.kasbon));
+  const hadir = [g.hariHadir + ' hari hadir', jam(g.jamKerja) + ' jam kerja',
+    g.alpa ? g.alpa + ' alpa' : '', g.izin ? g.izin + ' izin' : '', g.sakit ? g.sakit + ' sakit' : '', g.cuti ? g.cuti + ' cuti' : ''].filter(Boolean).join(' · ');
+  const kas = (g.kasbonAwal || g.kasbonBaruJml || g.kasbon || g.kasbonAkhir) ? '\n\n*Kasbon*'
+    + (g.kasbonAwal ? '\nSisa sebelumnya : ' + rp(g.kasbonAwal) : '')
+    + (g.kasbonBaruJml ? '\nKasbon baru : ' + rp(g.kasbonBaruJml) : '')
+    + '\nDipotong gaji ini : -' + rp(g.kasbon || 0)
+    + '\nSisa kasbon : ' + rp(g.kasbonAkhir) : '';
   return `*SLIP GAJI ${DB.usaha.nama}*
-No.   : ${noSlip(g.nama, periode)}
-Nama  : ${g.nama}
-Bulan : ${pLbl(periode)}
-Siklus: ${g.siklusTeks}
-Gajian: ${g.tglBayar}
+No.      : ${noSlip(g.nama, periode)}
+Nama     : ${g.nama}
+Periode  : ${g.siklusTeks}
+Gajian   : ${g.tglBayar}
+Kehadiran: ${hadir}
 
 ${baris.join('\n')}
 ${'-'.repeat(28)}
-DITERIMA: ${rp(g.total)}
-${rincianSlipTeks(g)}
-${(g.izin || g.sakit || g.cuti) ? '\n' + [g.izin ? g.izin + ' hari izin' : '', g.sakit ? g.sakit + ' hari sakit' : '', g.cuti ? g.cuti + ' hari cuti' : ''].filter(Boolean).join(', ') + ' (tidak dipotong)' : ''}${sisa > 0 ? '\nSisa kasbon: ' + rp(sisa) : ''}
-${g.sudah ? '\nDibayar ' + tglId(g.sudah.dibayarPada) + ' oleh ' + (g.sudah.dibayarOleh || '-') : ''}
+*DITERIMA: ${rp(g.total)}*${kas}
 
 Terima kasih atas kerjanya 🙏`;
 }
@@ -5565,6 +5618,7 @@ ${(g.diagnosa||[]).length? `<div style="margin-top:12px;background:var(--alert-l
     </div>
     <div class="acts" style="margin-top:8px">
       <button class="btn" data-act="slipsalin" data-nama="${esc(nama)}">Salin teks</button>
+      <button class="btn" data-act="slipcetak" data-lengkap="1" data-nama="${esc(nama)}">Slip lengkap</button>
       <button class="btn" data-act="gajiorangbuka" data-nama="${esc(nama)}">Kembali</button>
     </div>
     ${u.hp? '' : `<div style="font-size:11.5px;color:var(--ink2);margin-top:10px">
@@ -7551,14 +7605,14 @@ document.addEventListener('click', async e=>{
       const u = (DB.users||[]).find(x=>x.nama === d.nama); if(!u) break;
       const Rc = rentangDari(fGaji);
       cetakA4('Slip gaji ' + u.nama,
-        halamanSlipA4(hitungGaji(u, Rc.bulan, Rc.d1, Rc.d2), Rc.bulan, DB.usaha.nama)); break; }
+        (d.lengkap ? halamanSlipA4 : halamanSlipRingkas)(hitungGaji(u, Rc.bulan, Rc.d1, Rc.d2), Rc.bulan, DB.usaha.nama)); break; }
     case 'slipcetaksemua': {
       if(!can('uang')){ toast('Khusus pemilik'); break; }
       const Rs = rentangDari(fGaji), pr = Rs.bulan;
       const list = daftarGaji(pr, Rs.d1, Rs.d2).filter(x=>x.pokok);
       if(!list.length){ toast('Belum ada gaji pokok yang diisi'); break; }
       cetakA4('Slip gaji ' + pLbl(pr),
-        list.map(x=>halamanSlipA4(x, pr, DB.usaha.nama)).join(''));
+        list.map(x=>halamanSlipRingkas(x, pr, DB.usaha.nama)).join(''));
       toast(list.length + ' slip disiapkan'); break; }
     case 'userdarigaji': {
       if(!can('uang')){ toast('Khusus pemilik'); break; }
