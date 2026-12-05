@@ -1202,7 +1202,7 @@ function catat(aksi, tabel, rekid, judul, sebelum, sesudah){
   sbSimpan('log', [r]);          // permanen di server; kalau gagal masuk antre
   return r;
 }
-const VERSI = '4.18';
+const VERSI = '4.19';
 /* ================= ATURAN PENGUBAHAN DATA =================
    UANG — jumlah diterima hanya boleh NAIK di tangan karyawan.
    Pelanggan bayar 50rb pagi lalu 70rb sore? Karyawan tinggal mengubah
@@ -1677,9 +1677,10 @@ function halamanSlipRingkas(g, periode, namaUsaha){
   const r = [];
   r.push(baris('Gaji pokok', '', rp(g.pokok)));
   if(g.potonganAlpa)      r.push(baris('Alpa', g.alpa + ' hari', '−' + rp(g.potonganAlpa), 'kurang'));
-  if(g.potonganTelat)     r.push(baris('Telat', g.kaliTelat + '× · ' + jamTeks(g.menitTelat), '−' + rp(g.potonganTelat), 'kurang'));
+  /* 6 Des 2026: telat dan tidak bekerja disatukan jadi satu baris "Telat" */
+  const potTelatGab = (g.potonganTelat||0) + (g.potonganKeluar||0);
+  if(potTelatGab) r.push(baris('Telat', jamTeks((g.menitTelat||0) + (g.menitKeluar||0)), '−' + rp(potTelatGab), 'kurang'));
   if(g.potonganTanpaMasuk)r.push(baris('Tanpa absen masuk', g.hariTanpaAbsenMasuk + ' hari', '−' + rp(g.potonganTanpaMasuk), 'kurang'));
-  if(g.potonganKeluar)    r.push(baris('Tidak bekerja', esc(alasanRingkas(g.rincianKeluar)) + ' · ' + jamTeks(g.menitKeluar), '−' + rp(g.potonganKeluar), 'kurang'));
   if(g.upahLembur)        r.push(baris('Lembur', jam(g.jamLembur) + ' jam', '+' + rp(g.upahLembur), 'tambah'));
   if(g.bonus)             r.push(baris('Bonus', poinTeks(g.poin) + ' poin', '+' + rp(g.bonus), 'tambah'));
   if(g.komisiJml)         r.push(baris('Komisi', esc(g.komisiKet||''), '+' + rp(g.komisiJml), 'tambah'));
@@ -5556,9 +5557,9 @@ function teksSlip(g, periode){
   const baris = [];
   baris.push('Gaji pokok : ' + rp(g.pokok));
   if(g.potonganAlpa) baris.push('Alpa ' + g.alpa + ' hari : -' + rp(g.potonganAlpa));
-  if(g.potonganTelat) baris.push('Telat ' + g.kaliTelat + 'x (' + jamTeks(g.menitTelat) + ') : -' + rp(g.potonganTelat));
+  const potTelatGab = (g.potonganTelat||0) + (g.potonganKeluar||0);   // telat + tidak bekerja disatukan
+  if(potTelatGab) baris.push('Telat (' + jamTeks((g.menitTelat||0) + (g.menitKeluar||0)) + ') : -' + rp(potTelatGab));
   if(g.potonganTanpaMasuk) baris.push('Tanpa absen masuk ' + g.hariTanpaAbsenMasuk + ' hari : -' + rp(g.potonganTanpaMasuk));
-  if(g.potonganKeluar) baris.push('Tidak bekerja (' + alasanRingkas(g.rincianKeluar) + ', ' + jamTeks(g.menitKeluar) + ') : -' + rp(g.potonganKeluar));
   if(g.upahLembur) baris.push('Lembur ' + jam(g.jamLembur) + ' jam : +' + rp(g.upahLembur));
   if(g.bonus) baris.push('Bonus ' + poinTeks(g.poin) + ' poin : +' + rp(g.bonus));
   if(g.komisiJml) baris.push('Komisi' + (g.komisiKet ? ' (' + g.komisiKet + ')' : '') + ' : +' + rp(g.komisiJml));
