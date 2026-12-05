@@ -1202,7 +1202,7 @@ function catat(aksi, tabel, rekid, judul, sebelum, sesudah){
   sbSimpan('log', [r]);          // permanen di server; kalau gagal masuk antre
   return r;
 }
-const VERSI = '4.15';
+const VERSI = '4.17';
 /* ================= ATURAN PENGUBAHAN DATA =================
    UANG — jumlah diterima hanya boleh NAIK di tangan karyawan.
    Pelanggan bayar 50rb pagi lalu 70rb sore? Karyawan tinggal mengubah
@@ -1540,11 +1540,11 @@ function rincianSlipHtml(g){
       <div class="ket">Gaji per hari = gaji pokok ÷ ${HARI_KERJA} hari kerja = ${rp0(g.perHari)}. Izin, sakit, dan cuti tidak memotong gaji.</div></div>`);
   }
 
-  /* 3a. Keluar tanpa tugas, per tanggal */
+  /* 3a. Tidak bekerja (keluar tanpa tugas, main HP, tidur, ...), per tanggal */
   if(g.rincianKeluar && g.rincianKeluar.length){
-    bag.push(`<div class="sek"><h3>Keluar tanpa tugas di jam kerja</h3>
-      ${tabel(['Tanggal','Keluar → kembali','Lama','Potongan'], g.rincianKeluar.map(t=>`<tr>
-        <td>${esc(hariTgl(t.tanggal))}${t.ket ? '<br><span class="ket">' + esc(t.ket) + '</span>' : ''}</td>
+    bag.push(`<div class="sek"><h3>Tidak bekerja di jam kerja</h3>
+      ${tabel(['Tanggal','Mulai → kerja lagi','Lama','Potongan'], g.rincianKeluar.map(t=>`<tr>
+        <td>${esc(hariTgl(t.tanggal))}<br><span class="ket">${esc(t.alasan)}${t.ket ? ' · ' + esc(t.ket) : ''}</span></td>
         <td>${jamSaja(t.mulai)} → ${jamSaja(t.selesai)}</td><td>${jamTeks(t.menit)}</td>
         <td class="n">${t.rp ? '−' + rp0(t.rp) : '—'}</td></tr>`),
         `<tr class="t"><td colspan="2">Total</td><td>${jamTeks(g.menitKeluar)}</td><td class="n">${g.potonganKeluar ? '−' + rp0(g.potonganKeluar) : '—'}</td></tr>`)}
@@ -1679,7 +1679,7 @@ function halamanSlipRingkas(g, periode, namaUsaha){
   if(g.potonganAlpa)      r.push(baris('Alpa', g.alpa + ' hari', '−' + rp(g.potonganAlpa), 'kurang'));
   if(g.potonganTelat)     r.push(baris('Telat', g.kaliTelat + '× · ' + jamTeks(g.menitTelat), '−' + rp(g.potonganTelat), 'kurang'));
   if(g.potonganTanpaMasuk)r.push(baris('Tanpa absen masuk', g.hariTanpaAbsenMasuk + ' hari', '−' + rp(g.potonganTanpaMasuk), 'kurang'));
-  if(g.potonganKeluar)    r.push(baris('Keluar tanpa tugas', jamTeks(g.menitKeluar), '−' + rp(g.potonganKeluar), 'kurang'));
+  if(g.potonganKeluar)    r.push(baris('Tidak bekerja', esc(alasanRingkas(g.rincianKeluar)) + ' · ' + jamTeks(g.menitKeluar), '−' + rp(g.potonganKeluar), 'kurang'));
   if(g.upahLembur)        r.push(baris('Lembur', jam(g.jamLembur) + ' jam', '+' + rp(g.upahLembur), 'tambah'));
   if(g.bonus)             r.push(baris('Bonus', poinTeks(g.poin) + ' poin', '+' + rp(g.bonus), 'tambah'));
   if(g.komisiJml)         r.push(baris('Komisi', esc(g.komisiKet||''), '+' + rp(g.komisiJml), 'tambah'));
@@ -1740,7 +1740,7 @@ function halamanSlipA4(g, periode, namaUsaha){
       ${g.potonganTelat? `<tr class="kurang"><td>Potongan telat ${g.kaliTelat}x (${jamTeks(g.menitTelat)})
         <span style="color:#7A5A5C;font-size:11.5px">(dipotong ${jamTeks(g.menitTelatPotong)} × ${rpJam(g.rateJam)}/jam, di atas toleransi ${TOLERANSI_MENIT} mnt)</span></td>
         <td>−${rp(g.potonganTelat)}</td></tr>`:''}
-      ${g.potonganKeluar? `<tr class="kurang"><td>Keluar tanpa tugas (${jamTeks(g.menitKeluar)})
+      ${g.potonganKeluar? `<tr class="kurang"><td>Tidak bekerja (${jamTeks(g.menitKeluar)})
         <span style="color:#7A5A5C;font-size:11.5px">(${rpJam(g.rateJam)}/jam)</span></td>
         <td>−${rp(g.potonganKeluar)}</td></tr>`:''}
       ${g.potonganTanpaMasuk? `<tr class="kurang"><td>Tanpa absen masuk ${g.hariTanpaAbsenMasuk} hari
@@ -3748,7 +3748,7 @@ function vPresensi(){
   <div class="card">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
       <h3 style="margin-bottom:0">Absen saya · ${HARI_NAMA[d.getDay()]}, ${d.getDate()} ${BLN[d.getMonth()]} ${d.getFullYear()}</h3>
-      <button class="btn sm" style="padding:5px 9px;flex:0 0 auto" data-act="aturanabsen" title="Aturan absen & lembur">ⓘ</button>
+      <!-- tombol info (ⓘ) dibuang atas permintaan pemilik, 30 Nov 2026 -->
     </div>
     <div style="font-size:12px;color:var(--ink2);margin:10px 0 10px">${jadwalTeks}${rekapSaya.iniLibur? ' · <b style="color:var(--belum)">hari libur — kerja hanya terbayar lewat tombol Mulai Lembur</b>':''}</div>
     ${sesiKini.length? `<div style="margin-bottom:10px">
@@ -3818,16 +3818,16 @@ function vPresensi(){
         ${ss.length? `<span style="display:block;font-size:11px">${jamTeks(rh.normal)} kerja${rh.lembur? ' · '+jamTeks(rh.lembur)+' lembur':''}${rh.telat.length? ' · <span style="color:var(--alert)">telat</span>':''}</span>`:''}</div>
       <div style="text-align:right"><div style="font-size:12px;font-weight:700;color:${warna}">${!ss.length?'Belum':bk?'Di tempat':'Pulang'}</div>
         ${u.peran==='karyawan' ? (()=>{ const kk = keluarTerbuka(u.id);
-          return kk ? `<button class="btn sm d" style="margin-top:6px;display:block;margin-left:auto" data-act="keluarkembali" data-id="${u.id}">↩️ Kembali <span style="font-weight:400">(keluar ${jamSaja(kk.mulai)})</span></button>`
-                    : `<button class="btn sm" style="margin-top:6px;display:block;margin-left:auto" data-act="keluarmulai" data-id="${u.id}">🚶 Keluar</button>`; })() : ''}
+          return kk ? `<button class="btn sm d" style="margin-top:6px;display:block;margin-left:auto" data-act="keluarkembali" data-id="${u.id}">▶ Kerja lagi <span style="font-weight:400">(${esc(alasanTK(kk))} sejak ${jamSaja(kk.mulai)})</span></button>`
+                    : `<button class="btn sm" style="margin-top:6px;display:block;margin-left:auto" data-act="keluarpilih" data-id="${u.id}">⏸ Tidak bekerja</button>`; })() : ''}
         ${u.peran==='karyawan' && !lemburBolehTanggal(tglKunci()) ? (lemburDiizinkan(u.id, tglKunci())
           ? `<button class="btn sm" style="margin-top:6px" data-act="izinlembur" data-id="${u.id}">🔒 Kunci lagi lembur</button>`
           : `<button class="btn sm p" style="margin-top:6px" data-act="izinlembur" data-id="${u.id}">🔓 Izinkan lembur</button>`) : ''}</div>
     </div>`; }).join('')}
     <div class="fr" style="margin-top:10px;align-items:center;justify-content:space-between">
-      <span style="font-size:11.5px;color:var(--ink2)">🚶 Keluar tanpa tugas: ${(()=>{ const sk = siklusGaji(periodeSiklus(tglKunci()));
+      <span style="font-size:11.5px;color:var(--ink2)">⏸ Tidak bekerja: ${(()=>{ const sk = siklusGaji(periodeSiklus(tglKunci()));
         const L = (DB.keluarKantor||[]).filter(x=>x.tgl >= sk.d1 && x.tgl <= sk.d2); return L.length ? L.length + '× · ' + jamTeks(L.reduce((a,x)=>a + keluarMenit(x), 0)) + ' siklus ini' : 'belum ada'; })()}</span>
-      <button class="btn sm" data-act="keluardaftar">📋 Catatan keluar</button></div>
+      <button class="btn sm" data-act="keluardaftar">📋 Catatan</button></div>
   </div>`;
 
   const rekapTim = `
@@ -5191,7 +5191,7 @@ function hitungGaji(u, periode, d1, d2){
   const potonganTanpaMasuk = DB.usaha.potongTelat
     ? (rk.tanpaAbsen || []).reduce((a,x)=>a + rpHariTanpaAbsen(x.jamWajib), 0) : 0;
   const rincianKeluar = keluarDalam(u, d1, d2).filter(x=>x.selesai).map(x=>({tanggal:x.tgl, mulai:x.mulai, selesai:x.selesai,
-    menit:keluarMenit(x), ket:x.ket||'', rp: DB.usaha.potongTelat ? Math.round(keluarMenit(x)/60 * rateJam) : 0}));
+    menit:keluarMenit(x), ket:x.ket||'', alasan:alasanTK(x), rp: DB.usaha.potongTelat ? Math.round(keluarMenit(x)/60 * rateJam) : 0}));
   const menitKeluar = rincianKeluar.reduce((a,x)=>a + x.menit, 0);
   const potonganKeluar = rincianKeluar.reduce((a,x)=>a + x.rp, 0);
   const potongan = potonganAlpa + potonganTelat + potonganTanpaMasuk + potonganKeluar;
@@ -5395,7 +5395,7 @@ ${(g.diagnosa||[]).length? `<div style="margin-top:12px;background:var(--alert-l
         <td class="n" style="color:var(--alert)">−${rp(g.potonganAlpa)}</td></tr>`:''}
       ${g.kaliTelat? `<tr><td>Telat ${g.kaliTelat}x (${jamTeks(g.menitTelat)}) <span style="color:var(--ink2);font-size:11px">(${g.potonganTelat? rpJam(g.rateJam)+'/jam' : 'dicatat, tidak dipotong'})</span></td>
         <td class="n" style="color:var(--alert)">${g.potonganTelat? '−'+rp(g.potonganTelat) : '—'}</td></tr>`:''}
-      ${g.menitKeluar? `<tr><td>Keluar tanpa tugas (${jamTeks(g.menitKeluar)})</td><td class="n" style="color:var(--alert)">${g.potonganKeluar? '−'+rp(g.potonganKeluar) : '—'}</td></tr>`:''}
+      ${g.menitKeluar? `<tr><td>Tidak bekerja (${jamTeks(g.menitKeluar)})</td><td class="n" style="color:var(--alert)">${g.potonganKeluar? '−'+rp(g.potonganKeluar) : '—'}</td></tr>`:''}
       ${g.hariTanpaAbsenMasuk? `<tr><td>Tanpa absen masuk ${g.hariTanpaAbsenMasuk} hari <span style="color:var(--ink2);font-size:11px">(${g.potonganTanpaMasuk? rp(g.rpTanpaAbsen)+'/hari' : 'dicatat, tidak dipotong'})</span></td>
         <td class="n" style="color:var(--alert)">${g.potonganTanpaMasuk? '−'+rp(g.potonganTanpaMasuk) : '—'}</td></tr>`:''}
       ${g.bonus? `<tr><td>Bonus ${poinTeks(g.poin)} poin</td><td class="n" style="color:var(--lunas)">+${rp(g.bonus)}</td></tr>`:''}
@@ -5557,7 +5557,7 @@ function teksSlip(g, periode){
   if(g.potonganAlpa) baris.push('Alpa ' + g.alpa + ' hari : -' + rp(g.potonganAlpa));
   if(g.potonganTelat) baris.push('Telat ' + g.kaliTelat + 'x (' + jamTeks(g.menitTelat) + ') : -' + rp(g.potonganTelat));
   if(g.potonganTanpaMasuk) baris.push('Tanpa absen masuk ' + g.hariTanpaAbsenMasuk + ' hari : -' + rp(g.potonganTanpaMasuk));
-  if(g.potonganKeluar) baris.push('Keluar tanpa tugas (' + jamTeks(g.menitKeluar) + ') : -' + rp(g.potonganKeluar));
+  if(g.potonganKeluar) baris.push('Tidak bekerja (' + alasanRingkas(g.rincianKeluar) + ', ' + jamTeks(g.menitKeluar) + ') : -' + rp(g.potonganKeluar));
   if(g.upahLembur) baris.push('Lembur ' + jam(g.jamLembur) + ' jam : +' + rp(g.upahLembur));
   if(g.bonus) baris.push('Bonus ' + poinTeks(g.poin) + ' poin : +' + rp(g.bonus));
   if(g.komisiJml) baris.push('Komisi' + (g.komisiKet ? ' (' + g.komisiKet + ')' : '') + ' : +' + rp(g.komisiJml));
@@ -5611,7 +5611,7 @@ function sheetSlipGaji(nama){
         <tr><td>Gaji pokok</td><td class="n">${rp(g.pokok)}</td></tr>
         ${g.alpa? `<tr><td>Alpa ${g.alpa} hari</td><td class="n" style="color:var(--alert)">−${rp(g.potonganAlpa)}</td></tr>`:''}
         ${g.kaliTelat? `<tr><td>Telat ${g.kaliTelat}x (${jamTeks(g.menitTelat)})</td><td class="n" style="color:var(--alert)">${g.potonganTelat? '−'+rp(g.potonganTelat) : '—'}</td></tr>`:''}
-        ${g.menitKeluar? `<tr><td>Keluar tanpa tugas (${jamTeks(g.menitKeluar)})</td><td class="n" style="color:var(--alert)">${g.potonganKeluar? '−'+rp(g.potonganKeluar) : '—'}</td></tr>`:''}
+        ${g.menitKeluar? `<tr><td>Tidak bekerja (${jamTeks(g.menitKeluar)})</td><td class="n" style="color:var(--alert)">${g.potonganKeluar? '−'+rp(g.potonganKeluar) : '—'}</td></tr>`:''}
         ${g.hariTanpaAbsenMasuk? `<tr><td>Tanpa absen masuk ${g.hariTanpaAbsenMasuk} hari</td><td class="n" style="color:var(--alert)">${g.potonganTanpaMasuk? '−'+rp(g.potonganTanpaMasuk) : '—'}</td></tr>`:''}
         ${g.bonus? `<tr><td>Bonus ${poinTeks(g.poin)} poin</td><td class="n" style="color:var(--lunas)">+${rp(g.bonus)}</td></tr>`:''}
         ${g.komisiJml? `<tr><td>Komisi &amp; apresiasi${g.komisiKet? ` (${esc(g.komisiKet)})`:''}</td><td class="n" style="color:var(--lunas)">+${rp(g.komisiJml)}</td></tr>`:''}
@@ -5871,6 +5871,20 @@ const lemburBoleh = (uid, tgl) => lemburBolehTanggal(tgl) || lemburDiizinkan(uid
    tanpa toleransi. Tidak ada pemberitahuan apa pun di layar karyawan;
    rinciannya hanya muncul di slip gaji. Disimpan di tabel pengaturan
    (kunci "keluar_kantor") supaya semua HP pemilik sama. */
+/* 6 Des 2026: diperluas jadi "TIDAK BEKERJA" — absen tapi tidak kerja
+   (keluar tanpa tugas, main HP, tidur, santai). Dipotong seperti telat. */
+const ALASAN_TIDAK_KERJA = ['Keluar tanpa tugas', 'Main HP', 'Tidur', 'Santai / ngobrol', 'Lainnya'];
+const alasanTK = x => (x && x.alasan) || 'Keluar tanpa tugas';
+function alasanRingkas(list){ return [...new Set((list||[]).map(alasanTK))].join(', '); }
+function sheetTidakKerjaPilih(uidX){
+  const u = (DB.users||[]).find(x=>x.id === uidX); if(!u || !can('uang')) return;
+  sheet(`<h2>${esc(u.nama)} tidak bekerja</h2>
+    <div class="sub">Mulai sekarang (${jamSaja(new Date().toISOString())}). Pilih alasannya — dipotong seperti telat, tidak terlihat oleh karyawan.</div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
+      ${ALASAN_TIDAK_KERJA.map(a=>`<button class="btn" data-act="keluarmulai" data-id="${u.id}" data-alasan="${esc(a)}">${esc(a)}</button>`).join('')}
+    </div>
+    <div class="acts" style="margin-top:12px"><button class="btn" data-act="tutup">Batal</button></div>`);
+}
 const keluarMenit = x => (x && x.mulai && x.selesai) ? Math.max(0, Math.round((Date.parse(x.selesai) - Date.parse(x.mulai)) / 60000)) : 0;
 const keluarTerbuka = uid2 => (DB.keluarKantor||[]).find(x=>x.uid === uid2 && !x.selesai);
 const keluarDalam = (u, d1, d2) => (DB.keluarKantor||[]).filter(x=>x.uid === u.id && x.tgl >= d1 && x.tgl <= d2)
@@ -5881,15 +5895,16 @@ function simpanKeluarKantor(){
 }
 function sheetKeluarBaru(){
   if(!can('uang')) return;
-  sheet(`<h2>Catat keluar tanpa tugas</h2>
+  sheet(`<h2>Catat tidak bekerja</h2>
     <div class="sub">Misalnya dari rekaman CCTV. Dipotong seperti telat, tidak terlihat oleh karyawan.</div>
     <label>Anggota tim</label><select id="kkUid">
       ${(DB.users||[]).filter(u=>u.aktif!==false && u.peran==='karyawan').map(u=>`<option value="${u.id}">${esc(u.nama)}</option>`).join('')}</select>
     <label>Tanggal</label><input id="kkTgl" type="date" value="${tglKunci()}">
-    <div class="grid2"><div><label>Jam keluar</label><input id="kkMulai" type="time"></div>
-      <div><label>Jam kembali</label><input id="kkSelesai" type="time"></div></div>
+    <label>Alasan</label><select id="kkAlasan">${ALASAN_TIDAK_KERJA.map(a=>`<option>${esc(a)}</option>`).join('')}</select>
+    <div class="grid2"><div><label>Mulai tidak bekerja</label><input id="kkMulai" type="time"></div>
+      <div><label>Kerja lagi</label><input id="kkSelesai" type="time"></div></div>
     <label>Catatan <span style="color:var(--ink2);font-weight:400">(boleh kosong)</span></label>
-    <input id="kkKet" placeholder="mis. ke kafe, terlihat di CCTV">
+    <input id="kkKet" placeholder="mis. terlihat di CCTV kamera 2">
     <div class="acts"><button class="btn p" data-act="keluarsimpan">Simpan</button>
       <button class="btn" data-act="tutup">Batal</button></div>`);
 }
@@ -5898,13 +5913,13 @@ function sheetKeluarDaftar(){
   const per = periodeSiklus(tglKunci()), sk = siklusGaji(per);
   const list = (DB.keluarKantor||[]).filter(x=>x.tgl >= sk.d1 && x.tgl <= sk.d2)
     .sort((a,b)=>String(b.mulai).localeCompare(String(a.mulai)));
-  sheet(`<h2>Keluar tanpa tugas</h2>
+  sheet(`<h2>Tidak bekerja</h2>
     <div class="sub">Siklus gaji ${esc(sk.teks)} · dipotong seperti telat</div>
     ${list.length ? list.map(x=>`<div class="row">
       <div class="nm"><b>${esc(x.nama)} · ${esc(tglId(x.tanggal || x.tgl))}</b>
-        <span>${jamSaja(x.mulai)} – ${x.selesai ? jamSaja(x.selesai) + ' · <b>' + jamTeks(keluarMenit(x)) + '</b>' : '<b style="color:var(--alert)">belum kembali</b>'}${x.ket ? ' · ' + esc(x.ket) : ''}</span></div>
+        <span>${jamSaja(x.mulai)} – ${x.selesai ? jamSaja(x.selesai) + ' · <b>' + jamTeks(keluarMenit(x)) + '</b>' : '<b style="color:var(--alert)">masih berjalan</b>'} · ${esc(alasanTK(x))}${x.ket ? ' · ' + esc(x.ket) : ''}</span></div>
       <button class="btn sm d" data-act="keluarhapus" data-id="${x.id}">Hapus</button></div>`).join('')
-      : '<div class="empty"><b>Belum ada catatan</b>Tekan "Keluar" di kartu Absen tim, atau catat manual.</div>'}
+      : '<div class="empty"><b>Belum ada catatan</b>Tekan "Tidak bekerja" di kartu Absen tim, atau catat manual.</div>'}
     <div class="acts" style="margin-top:12px"><button class="btn p" data-act="keluarbaru">+ Catat manual</button>
       <button class="btn" data-act="tutup">Tutup</button></div>`);
 }
@@ -6864,22 +6879,24 @@ document.addEventListener('click', async e=>{
       if(!bk){ toast('Belum ada sesi lembur terbuka'); break; }
       sheetKamera('pulang', bk.resmi_lembur ? 'lembur' : 'absen'); break;
     }
+    case 'keluarpilih': if(!can('uang')){ toast('Khusus pemilik'); break; } sheetTidakKerjaPilih(d.id); break;
     case 'keluarmulai': {
       if(!can('uang')){ toast('Khusus pemilik'); break; }
       const uK = (DB.users||[]).find(x=>x.id === d.id); if(!uK) break;
       if(keluarTerbuka(uK.id)){ render(); break; }
       const nowK = new Date();
       DB.keluarKantor = (DB.keluarKantor||[]).filter(x=>x.tgl >= new Date(nowK.getTime() - 400*864e5).toISOString().slice(0,10));
-      DB.keluarKantor.push({id:uid('KK'), uid:uK.id, nama:uK.nama, tgl:tglKunci(), mulai:nowK.toISOString(), selesai:null, ket:'', oleh:me.nama});
-      catat('edit', 'presensi', uK.id, 'Keluar tanpa tugas ' + uK.nama + ' mulai ' + jamSaja(nowK.toISOString()), '', 'keluar');
-      simpanKeluarKantor(); segeraSinkron(); toast(uK.nama + ' dicatat keluar ' + jamSaja(nowK.toISOString())); render(); break;
+      const alK = ALASAN_TIDAK_KERJA.indexOf(d.alasan) >= 0 ? d.alasan : 'Keluar tanpa tugas';
+      DB.keluarKantor.push({id:uid('KK'), uid:uK.id, nama:uK.nama, tgl:tglKunci(), mulai:nowK.toISOString(), selesai:null, ket:'', alasan:alK, oleh:me.nama});
+      catat('edit', 'presensi', uK.id, 'Tidak bekerja (' + alK + ') ' + uK.nama + ' mulai ' + jamSaja(nowK.toISOString()), '', 'tidak bekerja');
+      simpanKeluarKantor(); segeraSinkron(); closeSheet(); toast(uK.nama + ' tidak bekerja sejak ' + jamSaja(nowK.toISOString())); render(); break;
     }
     case 'keluarkembali': {
       if(!can('uang')){ toast('Khusus pemilik'); break; }
       const kk = keluarTerbuka(d.id); if(!kk){ render(); break; }
       kk.selesai = new Date().toISOString();
-      catat('edit', 'presensi', kk.uid, 'Kembali ' + kk.nama + ' (' + jamTeks(keluarMenit(kk)) + ' keluar tanpa tugas)', 'keluar', 'kembali');
-      simpanKeluarKantor(); segeraSinkron(); toast(kk.nama + ' kembali · ' + jamTeks(keluarMenit(kk)) + ' dipotong'); render(); break;
+      catat('edit', 'presensi', kk.uid, 'Kerja lagi ' + kk.nama + ' (' + jamTeks(keluarMenit(kk)) + ' tidak bekerja, ' + alasanTK(kk) + ')', 'tidak bekerja', 'kerja lagi');
+      simpanKeluarKantor(); segeraSinkron(); toast(kk.nama + ' kerja lagi · ' + jamTeks(keluarMenit(kk)) + ' dipotong'); render(); break;
     }
     case 'keluardaftar': if(!can('uang')){ toast('Khusus pemilik'); break; } sheetKeluarDaftar(); break;
     case 'keluarbaru': if(!can('uang')){ toast('Khusus pemilik'); break; } sheetKeluarBaru(); break;
@@ -6887,12 +6904,12 @@ document.addEventListener('click', async e=>{
       if(!can('uang')){ toast('Khusus pemilik'); break; }
       const uS = (DB.users||[]).find(x=>x.id === $('#kkUid').value); if(!uS){ toast('Pilih anggota tim'); break; }
       const tS = $('#kkTgl').value, m1 = $('#kkMulai').value, m2 = $('#kkSelesai').value;
-      if(!tS || !m1 || !m2){ toast('Isi tanggal, jam keluar, dan jam kembali'); break; }
+      if(!tS || !m1 || !m2){ toast('Isi tanggal, jam mulai, dan jam kerja lagi'); break; }
       const iso1 = new Date(tS + 'T' + m1 + ':00').toISOString(), iso2 = new Date(tS + 'T' + m2 + ':00').toISOString();
-      if(iso2 <= iso1){ toast('Jam kembali harus setelah jam keluar'); break; }
-      const xS = {id:uid('KK'), uid:uS.id, nama:uS.nama, tgl:tS, mulai:iso1, selesai:iso2, ket:($('#kkKet').value||'').trim(), oleh:me.nama};
+      if(iso2 <= iso1){ toast('Jam kerja lagi harus setelah jam mulai'); break; }
+      const xS = {id:uid('KK'), uid:uS.id, nama:uS.nama, tgl:tS, mulai:iso1, selesai:iso2, ket:($('#kkKet').value||'').trim(), alasan:$('#kkAlasan').value || 'Keluar tanpa tugas', oleh:me.nama};
       DB.keluarKantor = (DB.keluarKantor||[]).concat([xS]);
-      catat('edit', 'presensi', uS.id, 'Catat keluar tanpa tugas ' + uS.nama + ' ' + tS + ' ' + m1 + '–' + m2, '', jamTeks(keluarMenit(xS)));
+      catat('edit', 'presensi', uS.id, 'Catat tidak bekerja (' + xS.alasan + ') ' + uS.nama + ' ' + tS + ' ' + m1 + '–' + m2, '', jamTeks(keluarMenit(xS)));
       simpanKeluarKantor(); segeraSinkron(); toast('Dicatat · ' + jamTeks(keluarMenit(xS)) + ' dipotong'); sheetKeluarDaftar(); render(); break;
     }
     case 'keluarhapus': {
