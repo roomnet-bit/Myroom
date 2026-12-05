@@ -1202,7 +1202,7 @@ function catat(aksi, tabel, rekid, judul, sebelum, sesudah){
   sbSimpan('log', [r]);          // permanen di server; kalau gagal masuk antre
   return r;
 }
-const VERSI = '4.17';
+const VERSI = '4.18';
 /* ================= ATURAN PENGUBAHAN DATA =================
    UANG — jumlah diterima hanya boleh NAIK di tangan karyawan.
    Pelanggan bayar 50rb pagi lalu 70rb sore? Karyawan tinggal mengubah
@@ -3803,7 +3803,8 @@ function vPresensi(){
   </div>`).join('') : '<div class="empty"><b>Belum ada riwayat</b>Absen Anda akan muncul di sini.</div>'}
   </div><div style="height:8px"></div>`;
 
-  if(!can('uang')) return kartuSaya + rekapSayaKartu + riwayatSaya;
+  /* 6 Des 2026: kartu Rekap jam kerja disembunyikan dari karyawan */
+  if(!can('uang')) return kartuSaya + riwayatSaya;
 
   const tim = DB.users.filter(u=>u.aktif!==false);
   const kartuTim = `
