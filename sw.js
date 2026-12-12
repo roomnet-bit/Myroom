@@ -17,7 +17,7 @@
      data terbaru — jauh lebih berbahaya daripada sekadar tidak update.
    =================================================================== */
 
-const VERSI = 'myroom-v29';
+const VERSI = 'myroom-v30';
 const INTI = [
   './',
   './index.html',

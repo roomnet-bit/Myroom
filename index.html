@@ -1202,7 +1202,7 @@ function catat(aksi, tabel, rekid, judul, sebelum, sesudah){
   sbSimpan('log', [r]);          // permanen di server; kalau gagal masuk antre
   return r;
 }
-const VERSI = '4.19';
+const VERSI = '4.20';
 /* ================= ATURAN PENGUBAHAN DATA =================
    UANG — jumlah diterima hanya boleh NAIK di tangan karyawan.
    Pelanggan bayar 50rb pagi lalu 70rb sore? Karyawan tinggal mengubah
@@ -3756,7 +3756,7 @@ function vPresensi(){
       ${sesiKini.map((a,i)=>`<div class="row" data-presensi="${a.id}" style="cursor:pointer;margin-top:6px">
         <div class="nm"><b>Sesi ${i+1}${a.resmi_lembur? ' · 🕒 Lembur':''}</b><span>Masuk ${jamSaja(a.masuk)}${a.pulang? ' · Pulang '+jamSaja(a.pulang)+' · '+selisihTeks(a.masuk,a.pulang) : ' · <b style="color:var(--belum)">berjalan</b>'}</span></div>
         <div style="font-size:11px;color:var(--ink2)">lihat &rsaquo;</div></div>`).join('')}
-      <div style="font-size:12px;margin-top:8px">Hari ini: <b>${jamTeks(rekapSaya.normal)}</b> kerja${rekapSaya.lembur? ' · <b style="color:var(--belum)">'+jamTeks(rekapSaya.lembur)+' lembur</b>':''}${rekapSaya.telat.length? ' · <span style="color:var(--alert)">terlambat '+rekapSaya.telat.map(t=>t.menit+' mnt').join(', ')+'</span>':''}${rekapSaya.lemburReview && lihatMenungguLembur()? ' · <span style="color:var(--alert)">'+jamTeks(rekapSaya.lemburReview)+' lembur menunggu persetujuan</span>':''}</div>
+      ${!can('uang') ? '' : `      <div style="font-size:12px;margin-top:8px">Hari ini: <b>${jamTeks(rekapSaya.normal)}</b> kerja${rekapSaya.lembur? ' · <b style="color:var(--belum)">'+jamTeks(rekapSaya.lembur)+' lembur</b>':''}${rekapSaya.telat.length? ' · <span style="color:var(--alert)">terlambat '+rekapSaya.telat.map(t=>t.menit+' mnt').join(', ')+'</span>':''}${rekapSaya.lemburReview && lihatMenungguLembur()? ' · <span style="color:var(--alert)">'+jamTeks(rekapSaya.lemburReview)+' lembur menunggu persetujuan</span>':''}</div>`}  <!-- ringkasan harian hanya untuk pemilik (12 Des 2026) -->
     </div>`:''}
     ${buka
       ? (buka.resmi_lembur
